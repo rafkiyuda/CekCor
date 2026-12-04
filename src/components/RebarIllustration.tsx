@@ -1,4 +1,5 @@
 import type { RebarScene } from "@/lib/samples";
+import { ILLU, rebarGeometry } from "@/lib/geometry";
 
 type Props = {
   scene: RebarScene;
@@ -9,11 +10,7 @@ type Props = {
   title?: string;
 };
 
-const K = 4.2; // piksel per cm
-const COL = 15; // lebar kolom (cm)
-const MARGIN = 9; // jarak dari sengkang terluar ke tepi (cm)
-const DX = 13; // geser perspektif
-const DY = 9;
+const { K, COL, DX, DY } = ILLU;
 
 /**
  * Gambar ilustrasi rangkaian besi kolom dengan kartu ukur.
@@ -26,29 +23,15 @@ export function RebarIllustration({
   showCard = true,
   title = "Ilustrasi tulangan kolom",
 }: Props) {
-  const totalCm = scene.spacings.reduce((a, b) => a + b, 0) + MARGIN * 2;
-  const height = totalCm * K;
-  const x0 = showCard ? 64 : 22;
-  const x1 = x0 + COL * K;
-  const top = 18;
-  const bottom = top + height;
-  const width = x1 + DX + 52;
-  const viewH = bottom + 30;
-
-  // Posisi sengkang dari bawah ke atas.
-  const ys: number[] = [];
-  let acc = MARGIN;
-  ys.push(bottom - acc * K);
-  for (const s of scene.spacings) {
-    acc += s;
-    ys.push(bottom - acc * K);
-  }
+  const g = rebarGeometry(scene, showCard);
+  const { x0, x1, top, bottom, ys, width } = g;
+  const viewH = g.height;
 
   const steel = "#3a4352";
   const steelBack = "#a3acb9";
   const tie = "#5b6573";
 
-  const cardTop = bottom - (MARGIN + 6) * K - 10 * K;
+  const cardTop = g.card?.y ?? 0;
 
   return (
     <svg

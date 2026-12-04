@@ -15,18 +15,51 @@ import {
   X,
 } from "lucide-react";
 import { COLUMN_SIZES, type ColumnSize } from "@/lib/criteria";
-import { evaluate, type Report } from "@/lib/rules";
+import { evaluate, precheck, type Extraction, type Measurement, type Report } from "@/lib/rules";
 import { SAMPLES, type Sample } from "@/lib/samples";
-import { prepareImage, ImageError, type PreparedImage } from "@/lib/image";
+import { prepareImage, loadImage, ImageError, type PreparedImage } from "@/lib/image";
 import { RebarIllustration } from "@/components/RebarIllustration";
 import { ResultView } from "./ResultView";
+import { MeasureStep, type MeasureImage } from "./MeasureStep";
 
 type Phase =
   | { name: "siap" }
   | { name: "preview"; image: PreparedImage }
   | { name: "loading"; image: PreparedImage }
-  | { name: "hasil"; report: Report; image: PreparedImage }
-  | { name: "contoh"; report: Report; sample: Sample };
+  | { name: "ukur"; image: MeasureImage; extraction: Extraction; sample?: Sample; photo?: PreparedImage }
+  | { name: "hasil"; report: Report; imageUrl: string; sample?: Sample; photo?: PreparedImage };
+
+/** Ubah ilustrasi SVG contoh menjadi gambar raster, supaya diukur dengan cara yang sama seperti foto asli. */
+async function rasterizeSvg(svg: SVGSVGElement, scale = 3): Promise<MeasureImage> {
+  const vb = svg.viewBox.baseVal;
+  const w = Math.round(vb.width * scale);
+  const h = Math.round(vb.height * scale);
+  const clone = svg.cloneNode(true) as SVGSVGElement;
+  clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  clone.setAttribute("width", String(w));
+  clone.setAttribute("height", String(h));
+  clone.removeAttribute("class");
+  clone.setAttribute("font-family", "Arial, Helvetica, sans-serif");
+  const src = URL.createObjectURL(
+    new Blob([new XMLSerializer().serializeToString(clone)], { type: "image/svg+xml" }),
+  );
+  try {
+    const img = await loadImage(src);
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) throw new Error("no ctx");
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+    const blob = await new Promise<Blob | null>((r) => canvas.toBlob(r, "image/png"));
+    if (!blob) throw new Error("no blob");
+    return { url: URL.createObjectURL(blob), width: w, height: h };
+  } finally {
+    URL.revokeObjectURL(src);
+  }
+}
 
 const TIPS = [
   { icon: Ruler, title: "Pasang acuan", text: "Tempel kartu ukur CekCor atau meteran lurus di samping besi utama." },
@@ -38,9 +71,9 @@ const TIPS = [
 const LOADING_STEPS = [
   "Mencari kartu ukur di foto…",
   "Menghitung besi utama…",
-  "Mengukur jarak sengkang…",
+  "Menandai letak sengkang…",
   "Membaca bentuk kait dan sambungan…",
-  "Menilai dengan kriteria…",
+  "Menyiapkan titik untuk kamu cek…",
 ];
 
 export function CekFlow() {
@@ -54,11 +87,13 @@ export function CekFlow() {
   const topRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const previewUrlRef = useRef<string | null>(null);
+  const sampleUrlRef = useRef<string | null>(null);
 
   // Bebaskan blob URL lama.
   useEffect(() => {
     return () => {
       if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
+      if (sampleUrlRef.current) URL.revokeObjectURL(sampleUrlRef.current);
       abortRef.current?.abort();
     };
   }, []);
@@ -104,19 +139,30 @@ export function CekFlow() {
       const res = await fetch("/api/analisis", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ image: image.base64, mimeType: image.mimeType, columnSize }),
+        body: JSON.stringify({ image: image.base64, mimeType: image.mimeType }),
         signal: ctrl.signal,
       });
-      let data: { report?: Report; message?: string } = {};
+      let data: { extraction?: Extraction; message?: string } = {};
       try {
         data = await res.json();
       } catch {
         data = {};
       }
-      if (!res.ok || !data.report) {
+      if (!res.ok || !data.extraction) {
         throw new Error(data.message || "Analisis gagal. Coba lagi.");
       }
-      setPhase({ name: "hasil", report: data.report, image });
+      const early = precheck(data.extraction, columnSize);
+      if (early) {
+        setPhase({ name: "hasil", report: early, imageUrl: image.previewUrl, photo: image });
+      } else {
+        setPhase({
+          name: "ukur",
+          image: { url: image.previewUrl, width: image.width, height: image.height },
+          extraction: data.extraction,
+          photo: image,
+        });
+      }
+      scrollTop();
     } catch (err) {
       const msg =
         err instanceof DOMException && err.name === "AbortError"
@@ -138,10 +184,37 @@ export function CekFlow() {
     abortRef.current?.abort();
   }
 
-  function runSample(sample: Sample) {
+  async function runSample(sample: Sample, svg: SVGSVGElement | null) {
     setError(null);
-    setPhase({ name: "contoh", report: evaluate(sample.extraction, columnSize), sample });
+    if (!svg) return;
+    try {
+      const image = await rasterizeSvg(svg);
+      if (sampleUrlRef.current) URL.revokeObjectURL(sampleUrlRef.current);
+      sampleUrlRef.current = image.url;
+      setColumnSize(15);
+      setPhase({ name: "ukur", image, extraction: sample.extraction, sample });
+      scrollTop();
+    } catch {
+      setError("Contoh gagal dibuka di browser ini. Coba muat ulang halaman.");
+    }
+  }
+
+  function finishMeasure(m: Measurement) {
+    if (phase.name !== "ukur") return;
+    const size = phase.sample ? 15 : columnSize;
+    setPhase({
+      name: "hasil",
+      report: evaluate(phase.extraction, m, size),
+      imageUrl: phase.image.url,
+      sample: phase.sample,
+      photo: phase.photo,
+    });
     scrollTop();
+  }
+
+  function backFromMeasure() {
+    if (phase.name === "ukur" && phase.photo) setPhase({ name: "preview", image: phase.photo });
+    else reset();
   }
 
   function reset() {
@@ -256,7 +329,7 @@ export function CekFlow() {
                 <button
                   key={s.id}
                   type="button"
-                  onClick={() => runSample(s)}
+                  onClick={(e) => runSample(s, e.currentTarget.querySelector("svg"))}
                   className="group flex items-center gap-4 rounded-2xl border border-concrete-200 bg-white p-4 text-left shadow-soft transition-all hover:-translate-y-0.5 hover:border-brand/50 sm:flex-col sm:items-stretch"
                 >
                   <span className="flex h-28 w-20 shrink-0 items-center justify-center rounded-xl bg-concrete-50 sm:h-44 sm:w-full">
@@ -329,16 +402,24 @@ export function CekFlow() {
         </div>
       )}
 
-      {phase.name === "hasil" && (
-        <ResultView report={phase.report} source="ai" imageUrl={phase.image.previewUrl} onReset={reset} />
+      {phase.name === "ukur" && (
+        <MeasureStep
+          key={phase.image.url}
+          image={phase.image}
+          extraction={phase.extraction}
+          columnSize={phase.sample ? 15 : columnSize}
+          sampleTitle={phase.sample?.title}
+          onDone={finishMeasure}
+          onBack={backFromMeasure}
+        />
       )}
 
-      {phase.name === "contoh" && (
+      {phase.name === "hasil" && (
         <ResultView
           report={phase.report}
-          source="contoh"
-          scene={phase.sample.scene}
-          sampleTitle={phase.sample.title}
+          source={phase.sample ? "contoh" : "ai"}
+          imageUrl={phase.imageUrl}
+          sampleTitle={phase.sample?.title}
           onReset={reset}
         />
       )}

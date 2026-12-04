@@ -1,23 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { Share2, Printer, RotateCcw, Copy, Check, Info, Lightbulb, TriangleAlert } from "lucide-react";
+import { Share2, Printer, RotateCcw, Copy, Check, Info, Lightbulb, TriangleAlert, Ruler, Sparkles } from "lucide-react";
 import type { Report } from "@/lib/rules";
 import { OVERALL_LABEL, reportToText } from "@/lib/rules";
-import type { RebarScene } from "@/lib/samples";
 import { STATUS_STYLE, StatusPill } from "@/components/Status";
-import { RebarIllustration } from "@/components/RebarIllustration";
 
 type Props = {
   report: Report;
   source: "ai" | "contoh";
   imageUrl?: string;
-  scene?: RebarScene;
   sampleTitle?: string;
   onReset: () => void;
 };
 
-export function ResultView({ report, source, imageUrl, scene, sampleTitle, onReset }: Props) {
+export function ResultView({ report, source, imageUrl, sampleTitle, onReset }: Props) {
   const [copied, setCopied] = useState(false);
   const overall = STATUS_STYLE[report.overall];
   const OverallIcon = overall.icon;
@@ -39,22 +36,26 @@ export function ResultView({ report, source, imageUrl, scene, sampleTitle, onRes
       {source === "contoh" && (
         <p className="no-print mb-4 inline-flex items-center gap-2 rounded-full bg-concrete-100 px-3 py-1 text-xs font-semibold text-ink-3">
           <Info className="size-3.5" aria-hidden="true" />
-          Contoh ilustrasi{sampleTitle ? `: ${sampleTitle}` : ""}. Angka hasil baca ditulis manual, penilaiannya asli.
+          Contoh ilustrasi{sampleTitle ? `: ${sampleTitle}` : ""}. Hasil baca AI ditulis manual, pengukuran dan penilaiannya asli.
         </p>
       )}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,320px)_1fr]">
         <div className="overflow-hidden rounded-2xl border border-concrete-200 bg-concrete-50">
-          {imageUrl ? (
+          {imageUrl && (
             // Foto dari HP pengguna (blob URL lokal), jadi tidak lewat next/image.
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={imageUrl} alt="Foto tulangan kolom yang diperiksa" className="max-h-[420px] w-full object-contain" />
-          ) : scene ? (
-            <RebarIllustration scene={scene} className="mx-auto h-72 w-auto p-4" annotateIndex={2} />
-          ) : null}
-          <p className="border-t border-concrete-200 bg-white px-4 py-2 text-xs text-concrete-600">
-            Kolom {report.columnSize} × {report.columnSize} cm
-          </p>
+            <img src={imageUrl} alt="Foto tulangan kolom yang diperiksa" className="max-h-[420px] w-full bg-white object-contain" />
+          )}
+          <div className="space-y-0.5 border-t border-concrete-200 bg-white px-4 py-2 text-xs text-concrete-600">
+            <p>Kolom {report.columnSize} × {report.columnSize} cm</p>
+            {report.scale.method && (
+              <p>
+                Skala: {report.scale.method === "otomatis" ? "otomatis dari kartu ukur" : "kalibrasi manual"}
+                {report.scale.pxPerCm ? ` (1 cm = ${report.scale.pxPerCm.toLocaleString("id-ID", { maximumFractionDigits: 1 })} px)` : ""}
+              </p>
+            )}
+          </div>
         </div>
 
         <div>
@@ -88,7 +89,20 @@ export function ResultView({ report, source, imageUrl, scene, sampleTitle, onRes
               {report.checks.map((c) => (
                 <li key={c.id} className="rounded-2xl border border-concrete-200 bg-white p-4 shadow-soft">
                   <div className="flex flex-wrap items-start justify-between gap-2">
-                    <h3 className="text-base font-bold text-ink">{c.title}</h3>
+                    <div>
+                      <h3 className="text-base font-bold text-ink">{c.title}</h3>
+                      <p className="mt-0.5 inline-flex items-center gap-1 text-[11px] font-semibold text-concrete-500">
+                        {c.basis === "ukur" ? (
+                          <>
+                            <Ruler className="size-3" aria-hidden="true" /> Diukur dari kartu, titik dicek pengguna
+                          </>
+                        ) : (
+                          <>
+                            <Sparkles className="size-3" aria-hidden="true" /> Dibaca AI dari foto
+                          </>
+                        )}
+                      </p>
+                    </div>
                     <StatusPill status={c.status} />
                   </div>
                   <dl className="mt-3 grid gap-x-4 gap-y-1 text-sm sm:grid-cols-2">

@@ -14,6 +14,26 @@ const MAX_INPUT_BYTES = 25 * 1024 * 1024;
 
 export class ImageError extends Error {}
 
+/**
+ * Muat gambar lewat event load. `img.decode()` bisa menggantung di tab latar
+ * belakang pada sebagian browser, jadi tidak dipakai.
+ */
+export function loadImage(url: string, timeoutMs = 15_000): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const timer = setTimeout(() => reject(new Error("timeout")), timeoutMs);
+    img.onload = () => {
+      clearTimeout(timer);
+      resolve(img);
+    };
+    img.onerror = () => {
+      clearTimeout(timer);
+      reject(new Error("load error"));
+    };
+    img.src = url;
+  });
+}
+
 async function decode(file: File): Promise<{ source: CanvasImageSource; width: number; height: number; cleanup: () => void }> {
   if ("createImageBitmap" in window) {
     try {
@@ -25,10 +45,7 @@ async function decode(file: File): Promise<{ source: CanvasImageSource; width: n
   }
   const url = URL.createObjectURL(file);
   try {
-    const img = new Image();
-    img.decoding = "async";
-    img.src = url;
-    await img.decode();
+    const img = await loadImage(url);
     return {
       source: img,
       width: img.naturalWidth,

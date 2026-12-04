@@ -1,6 +1,6 @@
 # CekCor
 
-Cek besi kolom sebelum dicor, cukup dari foto. Tukang memotret tulangan kolom praktis dengan kartu ukur atau meteran di sampingnya. AI membaca ukurannya, lalu **aturan tetap** menilai hasilnya:
+Cek besi kolom sebelum dicor, cukup dari foto. Tukang memotret tulangan kolom praktis dengan kartu ukur atau meteran di sampingnya. AI menandai letak sengkang dan sambungan, program menghitung jaraknya dari kotak 1 cm di kartu ukur, tukang memastikan titiknya pas, lalu **aturan tetap** menilai hasilnya:
 
 - **Memenuhi kriteria pemeriksaan**
 - **Perlu cek ahli**
@@ -15,6 +15,7 @@ Prototipe untuk BTN Housingpreneur Batch 3.
   - pilih ukuran kolom;
   - foto langsung dari kamera HP atau pilih dari galeri;
   - foto dikecilkan di browser sebelum dikirim;
+  - langkah **periksa titik ukur**: titik usulan AI bisa digeser, ditambah, atau dihapus; skala otomatis dari kartu ukur atau kalibrasi manual (dua titik + jarak, untuk meteran);
   - hasil per bagian, lengkap dengan saran perbaikan;
   - bagikan ke WhatsApp, salin teks, atau cetak/simpan PDF.
 - **Tiga contoh ilustrasi**, supaya alurnya bisa dicoba tanpa kamera dan tanpa kunci API.
@@ -22,8 +23,12 @@ Prototipe untuk BTN Housingpreneur Batch 3.
 
 ## Cara kerja penilaian
 
-1. `src/lib/gemini.ts`: Gemini **hanya mengukur**. Hasilnya JSON terstruktur berisi jumlah besi, diameter, jarak sengkang, kait, sambungan, dan kualitas foto. Output divalidasi dengan Zod.
-2. `src/lib/rules.ts`: fungsi `evaluate` menilai dengan aturan dari PRD v0.3.
+Sistemnya **hibrida**: AI tidak pernah menghitung cm.
+
+1. `src/lib/gemini.ts`: Gemini **membaca dan menandai**. Hasilnya JSON terstruktur (divalidasi Zod) berisi kotak kartu ukur, titik sengkang, ujung sambungan (koordinat 0–1000), jumlah besi, diameter, kait, dan kualitas foto.
+2. `src/lib/scale.ts`: kode mendeteksi skala dari kotak 1 cm kartu ukur di dalam kotak usulan AI (profil terang-gelap di 15 jalur, lalu kemiringan regresi). Uji pada gambar buatan: selisih ≤ 1,5%. Kalau gagal atau pakai meteran, pengguna mengkalibrasi manual.
+3. `src/components/cek/MeasureStep.tsx`: tukang memeriksa titik usulan AI, menggeser yang meleset, lalu jarak sengkang dan panjang sambungan dihitung dari titik tersebut.
+4. `src/lib/rules.ts`: `precheck` menolak foto yang tidak layak, lalu `evaluate` menilai dengan aturan dari PRD v0.3. Setiap hasil diberi label "diukur" atau "dibaca AI".
    - **Batas maksimal** (jarak sengkang), dengan B = S + T:
      - x + U ≤ B → memenuhi;
      - x − U > B → perbaikan;
@@ -31,7 +36,7 @@ Prototipe untuk BTN Housingpreneur Batch 3.
    - **Batas minimal** (sambungan), dengan B = S − T: kebalikannya.
    - **Jumlah besi, diameter, dan kait** tidak punya toleransi. Kalau AI kurang yakin, statusnya jadi cek ahli.
    - Foto tanpa kartu ukur atau meteran → diminta **foto ulang**.
-3. `src/lib/criteria.ts`: semua angka kriteria, toleransi (ACI 117 lewat SNI 6880:2016), ketidakpastian ukur (U), dan sumber ada di satu file. Kalau dosen Teknik Sipil mengubah angkanya, cukup ubah file ini.
+5. `src/lib/criteria.ts`: semua angka kriteria, toleransi (ACI 117 lewat SNI 6880:2016), ketidakpastian ukur (U), dan sumber ada di satu file. Kalau dosen Teknik Sipil mengubah angkanya, cukup ubah file ini.
 
 > **Penting:** nilai U (sengkang 0,42 cm; sambungan 3,2 cm) masih **dari simulasi**. Ganti dengan hasil uji banding meteran pada 30–50 foto sebelum pilot.
 
@@ -105,6 +110,8 @@ src/
   lib/
     criteria.ts           angka kriteria, toleransi, sumber
     rules.ts              aturan penilaian
+    scale.ts              deteksi skala dari kartu ukur
+    geometry.ts           geometri ilustrasi contoh
     gemini.ts             panggilan AI (server)
     image.ts              kompres foto di browser
     samples.ts            contoh ilustrasi

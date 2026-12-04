@@ -63,8 +63,8 @@ const STEPS = [
   },
   {
     icon: Cpu,
-    title: "AI mengukur",
-    text: "AI menghitung besi, mengukur jarak sengkang dan sambungan, serta membaca bentuk kait memakai kartu ukur sebagai acuan.",
+    title: "AI menandai, kode mengukur",
+    text: "AI menandai letak sengkang dan sambungan. Kode membaca kotak 1 cm di kartu ukur lalu menghitung jaraknya. Tukang tinggal geser titik yang meleset.",
   },
   {
     icon: ClipboardCheck,
@@ -140,7 +140,11 @@ const FAQ = [
   },
   {
     q: "Apakah akurasinya sudah teruji?",
-    a: "Belum di lapangan. Batas error ukur yang dipakai sekarang berasal dari simulasi dan akan diganti hasil uji banding dengan meteran pada 30–50 foto sebelum pilot.",
+    a: "Belum di lapangan. Skala dari kartu ukur sudah diuji pada gambar buatan dengan selisih di bawah 2%. Batas error ukur yang dipakai sekarang masih dari simulasi dan akan diganti hasil uji banding dengan meteran pada 30–50 foto sebelum pilot.",
+  },
+  {
+    q: "Apa yang dikerjakan AI dan apa yang dikerjakan program?",
+    a: "AI membaca foto: menandai letak sengkang dan sambungan, menghitung besi, membaca diameter dan bentuk kait. Jarak dalam cm dihitung program dari kotak 1 cm di kartu ukur, setelah tukang memastikan titiknya pas. Lolos atau tidaknya ditentukan aturan tetap.",
   },
 ];
 
@@ -288,8 +292,8 @@ export default function Home() {
               <div>
                 <h3 className="text-2xl font-extrabold tracking-tight text-ink">Kartu ukur: penggaris di dalam foto</h3>
                 <p className="mt-3 text-base leading-relaxed text-ink-3">
-                  Kartu kotak-kotak hitam-putih 10 cm ini ditempel di samping besi. Dari kartu itu, AI tahu berapa cm
-                  setiap piksel, jadi jarak sengkang terukur, bukan ditebak. Cetak di kertas A4 dengan skala 100%.
+                  Kartu kotak-kotak hitam-putih 10 cm ini ditempel di samping besi. Program menghitung kotak-kotaknya untuk tahu
+                  berapa piksel per cm, jadi jarak sengkang dihitung, bukan ditebak AI. Cetak di kertas A4 dengan skala 100%.
                 </p>
                 <a
                   href="/kartu-ukur-cekcor.svg"

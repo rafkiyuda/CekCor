@@ -8,10 +8,17 @@ import {
 } from "./criteria";
 
 /**
- * Hasil baca foto. AI hanya MENGUKUR; penilaian lolos/gagal dilakukan oleh
- * fungsi `evaluate` di bawah dengan aturan tetap, agar hasilnya bisa diaudit.
+ * Alur hibrida:
+ * 1. AI membaca foto: jumlah besi, diameter, kait, kualitas foto, dan MENGUSULKAN
+ *    letak kartu ukur, titik sengkang, serta ujung sambungan (koordinat 0–1000).
+ * 2. Kode mendeteksi skala dari kotak 1 cm kartu ukur (lib/scale.ts); tukang
+ *    memeriksa/membetulkan titik. Jarak dalam cm dihitung kode, bukan ditebak AI.
+ * 3. `evaluate` menilai dengan aturan tetap dari PRD.
  */
 const confidence = z.enum(["tinggi", "sedang", "rendah"]);
+const coord = z.number().transform((v) => Math.min(1000, Math.max(0, v)));
+const point = z.object({ x: coord, y: coord });
+export type NormPoint = z.infer<typeof point>;
 
 export const extractionSchema = z.object({
   foto: z.object({
@@ -20,6 +27,9 @@ export const extractionSchema = z.object({
     masalah: z.array(z.string()).transform((a) => a.slice(0, 6).map((m) => m.slice(0, 160))),
     jenisAcuan: z.enum(["kartu_ukur", "meteran", "benda_lain", "tidak_ada"]),
   }),
+  acuan: z.object({
+    kotak: z.object({ x0: coord, y0: coord, x1: coord, y1: coord }).nullable(),
+  }),
   besiUtama: z.object({
     jumlah: z.number().int().min(0).max(40).nullable(),
     diameterMm: z.number().min(0).max(40).nullable(),
@@ -27,9 +37,9 @@ export const extractionSchema = z.object({
   }),
   sengkang: z.object({
     diameterMm: z.number().min(0).max(40).nullable(),
-    jarakCm: z.array(z.number().min(0).max(200)).transform((a) => a.slice(0, 30)),
     yakin: confidence,
     ujungRapat: z.enum(["ya", "tidak", "tidak_terlihat"]),
+    titik: z.array(point).transform((a) => a.slice(0, 40)),
   }),
   kait: z.object({
     sudut: z.enum(["135", "90", "tidak_terlihat"]),
@@ -37,14 +47,25 @@ export const extractionSchema = z.object({
   }),
   sambungan: z.object({
     terlihat: z.boolean(),
-    panjangCm: z.number().min(0).max(300).nullable(),
     diUjungKolom: z.boolean().nullable(),
     yakin: confidence,
+    awal: point.nullable(),
+    akhir: point.nullable(),
   }),
   catatan: z.string().transform((c) => c.slice(0, 400)),
 });
 
 export type Extraction = z.infer<typeof extractionSchema>;
+
+/** Hasil pengukuran oleh kode + konfirmasi tukang. */
+export type Measurement = {
+  pxPerCm: number | null;
+  scaleMethod: "otomatis" | "manual" | null;
+  /** Jarak antarsengkang berurutan (cm). */
+  spacingsCm: number[];
+  /** Panjang sambungan (cm), null kalau tidak ada/tidak ditandai. */
+  lapCm: number | null;
+};
 
 export type Status = "MEMENUHI" | "CEK_AHLI" | "PERBAIKAN" | "TIDAK_DINILAI";
 
@@ -62,6 +83,8 @@ export type CheckResult = {
   limit: string;
   status: Status;
   advice: string;
+  /** Asal angka: diukur kode dari skala kartu, atau dibaca AI. */
+  basis: "ukur" | "ai";
 };
 
 export type Overall = "MEMENUHI" | "CEK_AHLI" | "PERBAIKAN" | "FOTO_ULANG";
@@ -81,6 +104,7 @@ export type Report = {
   photoIssues: string[];
   aiNote: string;
   columnSize: ColumnSize;
+  scale: { method: "otomatis" | "manual" | null; pxPerCm: number | null };
 };
 
 const fmt = (n: number, digits = 1) =>
@@ -100,54 +124,60 @@ function minRule(x: number, limit: number, u: number): Status {
   return "CEK_AHLI";
 }
 
-export function evaluate(ex: Extraction, columnSize: ColumnSize = 15): Report {
+/**
+ * Cek awal sebelum langkah ukur. Mengembalikan laporan FOTO_ULANG kalau foto
+ * tidak bisa dipakai, atau null kalau boleh lanjut mengukur.
+ */
+export function precheck(ex: Extraction, columnSize: ColumnSize): Report | null {
   const photoIssues = [...ex.foto.masalah];
+  const base = { checks: [], aiNote: ex.catatan, columnSize, scale: { method: null, pxPerCm: null } } as const;
   if (!ex.foto.tulanganKolom) {
     return {
+      ...base,
+      checks: [],
       overall: "FOTO_ULANG",
       summary: "Foto ini tidak terlihat seperti tulangan kolom sebelum dicor.",
-      checks: [],
-      recommendations: [
-        "Foto rangkaian besi kolom yang sudah berdiri, sebelum bekisting ditutup dan sebelum dicor.",
-      ],
+      recommendations: ["Foto rangkaian besi kolom yang sudah berdiri, sebelum bekisting ditutup dan sebelum dicor."],
       photoIssues,
-      aiNote: ex.catatan,
-      columnSize,
     };
   }
-  if (ex.foto.jenisAcuan === "tidak_ada" || ex.foto.jenisAcuan === "benda_lain") {
-    photoIssues.push(
-      ex.foto.jenisAcuan === "tidak_ada"
-        ? "Tidak ada kartu ukur atau meteran di foto, jadi ukuran tidak bisa dihitung."
-        : "Acuan ukur bukan kartu ukur atau meteran, jadi ukuran tidak bisa dipastikan.",
-    );
-  }
-  const cannotMeasure =
-    !ex.foto.layak || ex.foto.jenisAcuan === "tidak_ada" || ex.foto.jenisAcuan === "benda_lain";
-  if (cannotMeasure) {
+  if (ex.foto.jenisAcuan === "tidak_ada" || ex.foto.jenisAcuan === "benda_lain" || !ex.foto.layak) {
+    if (ex.foto.jenisAcuan === "tidak_ada") {
+      photoIssues.push("Tidak ada kartu ukur atau meteran di foto, jadi ukuran tidak bisa dihitung.");
+    } else if (ex.foto.jenisAcuan === "benda_lain") {
+      photoIssues.push("Acuan ukur bukan kartu ukur atau meteran, jadi ukuran tidak bisa dipastikan.");
+    }
     return {
+      ...base,
+      checks: [],
       overall: "FOTO_ULANG",
       summary: "Foto belum bisa dipakai untuk mengukur. Ulangi foto dengan panduan di bawah.",
-      checks: [],
       recommendations: [
         "Tempelkan kartu ukur CekCor atau meteran lurus di samping besi, sejajar besi utama.",
         "Foto tegak lurus dari jarak 1–1,5 m; kolom terlihat utuh dari bawah sampai minimal 1 m.",
         "Pastikan cukup terang dan tidak buram.",
       ],
       photoIssues,
-      aiNote: ex.catatan,
-      columnSize,
     };
   }
+  return null;
+}
 
+export function evaluate(ex: Extraction, m: Measurement, columnSize: ColumnSize = 15): Report {
+  const pre = precheck(ex, columnSize);
+  if (pre) return pre;
+
+  const photoIssues = [...ex.foto.masalah];
   const checks: CheckResult[] = [];
   const low = (c: z.infer<typeof confidence>) => c === "rendah";
+  const hasScale = m.pxPerCm !== null && m.pxPerCm > 0;
 
-  // 1. Jumlah besi utama (tanpa toleransi).
+  // 1. Jumlah besi utama (tanpa toleransi). Dibaca AI.
   {
     const n = ex.besiUtama.jumlah;
     let status: Status;
-    if (n === null || low(ex.besiUtama.yakin)) status = n === null ? "TIDAK_DINILAI" : "CEK_AHLI";
+    if (n === null) status = "TIDAK_DINILAI";
+    else if (low(ex.besiUtama.yakin)) status = "CEK_AHLI";
     else status = n >= CRITERIA.minMainBars ? "MEMENUHI" : "PERBAIKAN";
     checks.push({
       id: "jumlah-besi",
@@ -155,6 +185,7 @@ export function evaluate(ex: Extraction, columnSize: ColumnSize = 15): Report {
       measured: n === null ? "Tidak terhitung" : `${n} batang`,
       limit: `Minimal ${CRITERIA.minMainBars} batang`,
       status,
+      basis: "ai",
       advice:
         status === "PERBAIKAN"
           ? `Tambah besi utama sampai minimal ${CRITERIA.minMainBars} batang, satu di tiap sudut sengkang.`
@@ -164,7 +195,7 @@ export function evaluate(ex: Extraction, columnSize: ColumnSize = 15): Report {
     });
   }
 
-  // 2. Diameter besi utama (kategori, tanpa toleransi).
+  // 2. Diameter besi utama (kategori, tanpa toleransi). Dibaca AI.
   {
     const d = ex.besiUtama.diameterMm;
     let status: Status;
@@ -177,6 +208,7 @@ export function evaluate(ex: Extraction, columnSize: ColumnSize = 15): Report {
       measured: d === null ? "Tidak terbaca" : `± ${fmt(d, 0)} mm`,
       limit: `Minimal ${CRITERIA.minMainBarDiameterMm} mm`,
       status,
+      basis: "ai",
       advice:
         status === "PERBAIKAN"
           ? `Ganti besi utama dengan diameter minimal ${CRITERIA.minMainBarDiameterMm} mm (D10 atau D12).`
@@ -186,7 +218,7 @@ export function evaluate(ex: Extraction, columnSize: ColumnSize = 15): Report {
     });
   }
 
-  // 3. Diameter sengkang (kategori, tanpa toleransi).
+  // 3. Diameter sengkang (kategori, tanpa toleransi). Dibaca AI.
   {
     const d = ex.sengkang.diameterMm;
     let status: Status;
@@ -199,6 +231,7 @@ export function evaluate(ex: Extraction, columnSize: ColumnSize = 15): Report {
       measured: d === null ? "Tidak terbaca" : `± ${fmt(d, 0)} mm`,
       limit: `Minimal ${CRITERIA.minStirrupDiameterMm} mm`,
       status,
+      basis: "ai",
       advice:
         status === "PERBAIKAN"
           ? `Pakai besi sengkang minimal ${CRITERIA.minStirrupDiameterMm} mm.`
@@ -208,20 +241,33 @@ export function evaluate(ex: Extraction, columnSize: ColumnSize = 15): Report {
     });
   }
 
-  // 4. Jarak sengkang (batas maksimal + toleransi konstruksi + error ukur).
+  // 4. Jarak sengkang: DIUKUR kode dari skala kartu + titik yang dicek tukang.
   {
-    const spacings = ex.sengkang.jarakCm.filter((s) => s > 0);
+    const spacings = m.spacingsCm.filter((s) => s > 0);
     const t = stirrupSpacingTolerance(columnSize);
     const limit = CRITERIA.maxStirrupSpacingCm + t;
     const u = MEASUREMENT_UNCERTAINTY.stirrupSpacingCm;
     let status: Status;
     let measured = "Tidak terukur";
-    if (spacings.length === 0) status = "TIDAK_DINILAI";
-    else {
+    let advice: string;
+    if (!hasScale) {
+      status = "TIDAK_DINILAI";
+      measured = "Skala belum ditentukan";
+      advice = "Skala dari kartu ukur atau meteran belum ada, jadi jarak tidak bisa dihitung. Foto ulang dengan kartu ukur.";
+    } else if (spacings.length === 0) {
+      status = "TIDAK_DINILAI";
+      advice = "Tandai minimal dua sengkang berurutan di foto supaya jaraknya bisa diukur.";
+    } else {
       const worst = Math.max(...spacings);
       const avg = spacings.reduce((a, b) => a + b, 0) / spacings.length;
       measured = `Terlebar ${fmt(worst)} cm (rata-rata ${fmt(avg)} cm, ${spacings.length} jarak)`;
-      status = low(ex.sengkang.yakin) ? "CEK_AHLI" : maxRule(worst, limit, u);
+      status = maxRule(worst, limit, u);
+      advice =
+        status === "PERBAIKAN"
+          ? `Rapatkan sengkang menjadi maksimal ${CRITERIA.maxStirrupSpacingCm} cm. Tambah sengkang di jarak yang terlalu lebar.`
+          : status === "MEMENUHI"
+            ? "Jarak sengkang sesuai."
+            : "Jarak sengkang dekat batas. Ukur ulang dengan meteran di jarak yang paling lebar.";
     }
     checks.push({
       id: "jarak-sengkang",
@@ -229,18 +275,12 @@ export function evaluate(ex: Extraction, columnSize: ColumnSize = 15): Report {
       measured,
       limit: `Maksimal ${CRITERIA.maxStirrupSpacingCm} cm (+${fmt(t)} cm toleransi)`,
       status,
-      advice:
-        status === "PERBAIKAN"
-          ? `Rapatkan sengkang menjadi maksimal ${CRITERIA.maxStirrupSpacingCm} cm. Tambah sengkang di jarak yang terlalu lebar.`
-          : status === "MEMENUHI"
-            ? "Jarak sengkang sesuai."
-            : status === "CEK_AHLI"
-              ? "Jarak sengkang dekat batas. Ukur ulang dengan meteran di jarak yang paling lebar."
-              : "Sengkang tidak terlihat jelas. Foto ulang lebih dekat dengan kartu ukur di samping besi.",
+      basis: "ukur",
+      advice,
     });
   }
 
-  // 5. Kait sengkang (tanpa toleransi).
+  // 5. Kait sengkang (tanpa toleransi). Dibaca AI.
   {
     const k = ex.kait.sudut;
     let status: Status;
@@ -253,6 +293,7 @@ export function evaluate(ex: Extraction, columnSize: ColumnSize = 15): Report {
       measured: k === "tidak_terlihat" ? "Tidak terlihat" : `Tekukan ${k}°`,
       limit: "Tekukan 135°, panjang kait minimal 6d",
       status,
+      basis: "ai",
       advice:
         status === "PERBAIKAN"
           ? "Ubah tekukan ujung sengkang menjadi 135° yang mengunci ke dalam, panjang kait sekitar 6 cm."
@@ -262,37 +303,37 @@ export function evaluate(ex: Extraction, columnSize: ColumnSize = 15): Report {
     });
   }
 
-  // 6. Sambungan (batas minimal − toleransi konstruksi, dengan error ukur).
+  // 6. Sambungan: DIUKUR kode dari dua titik ujung yang dicek tukang.
   {
-    const s = ex.sambungan;
     const d = ex.besiUtama.diameterMm ?? 10;
     const required = (CRITERIA.lapMultiple * d) / 10;
     const limit = required - LAP_TOLERANCE_CM;
     const u = MEASUREMENT_UNCERTAINTY.lapLengthCm;
+    const len = m.lapCm;
     let status: Status;
-    if (!s.terlihat || s.panjangCm === null) status = "TIDAK_DINILAI";
-    else if (low(s.yakin)) status = "CEK_AHLI";
+    if (len === null || !hasScale) status = "TIDAK_DINILAI";
     else {
-      status = minRule(s.panjangCm, limit, u);
-      if (status === "MEMENUHI" && s.diUjungKolom) status = "PERBAIKAN";
+      status = minRule(len, limit, u);
+      if (status === "MEMENUHI" && ex.sambungan.diUjungKolom) status = "PERBAIKAN";
     }
+    const atEnd = status === "PERBAIKAN" && len !== null && len - u >= limit && ex.sambungan.diUjungKolom;
     checks.push({
       id: "sambungan",
       title: "Panjang sambungan",
-      measured:
-        !s.terlihat || s.panjangCm === null ? "Tidak ada sambungan terlihat" : `± ${fmt(s.panjangCm)} cm`,
+      measured: len === null ? "Tidak ada sambungan ditandai" : `± ${fmt(len)} cm`,
       limit: `Minimal ${fmt(required)} cm (40d, −${fmt(LAP_TOLERANCE_CM)} cm toleransi)`,
       status,
+      basis: "ukur",
       advice:
         status === "PERBAIKAN"
-          ? s.diUjungKolom && s.panjangCm !== null && s.panjangCm - u >= limit
+          ? atEnd
             ? "Sambungan berada di ujung kolom. Geser sambungan ke bagian tengah tinggi kolom."
             : `Perpanjang tumpang-tindih sambungan menjadi minimal ${fmt(required)} cm.`
           : status === "MEMENUHI"
             ? "Panjang sambungan sesuai."
             : status === "CEK_AHLI"
               ? "Panjang sambungan dekat batas. Ukur ulang dengan meteran."
-              : "Kalau ada sambungan, foto bagian itu dengan kartu ukur di sampingnya.",
+              : "Kalau ada sambungan, tandai kedua ujung tumpang-tindihnya di foto.",
     });
   }
 
@@ -301,6 +342,9 @@ export function evaluate(ex: Extraction, columnSize: ColumnSize = 15): Report {
     recommendations.push(
       `Saran: rapatkan sengkang di dekat ujung atas dan bawah kolom menjadi ${fmt(CRITERIA.endZoneSpacingCm.min)}–${fmt(CRITERIA.endZoneSpacingCm.max)} cm. Ini rekomendasi, bukan syarat gagal.`,
     );
+  }
+  if (m.scaleMethod === "manual") {
+    recommendations.push("Skala ditentukan manual. Pastikan dua titik kalibrasi tepat di angka meteran atau ujung kartu.");
   }
   recommendations.push(
     "Angkur ke sloof dan ring balok (minimal 40 cm) tidak bisa dinilai dari foto ini. Cek langsung sebelum dicor.",
@@ -329,6 +373,7 @@ export function evaluate(ex: Extraction, columnSize: ColumnSize = 15): Report {
     photoIssues,
     aiNote: ex.catatan,
     columnSize,
+    scale: { method: m.scaleMethod, pxPerCm: m.pxPerCm },
   };
 }
 
@@ -343,10 +388,11 @@ export function reportToText(r: Report): string {
   const lines = [
     `Hasil CekCor: ${OVERALL_LABEL[r.overall].toUpperCase()}`,
     `Kolom ${r.columnSize}x${r.columnSize} cm`,
+    r.scale.method ? `Skala: ${r.scale.method === "otomatis" ? "otomatis dari kartu ukur" : "kalibrasi manual"}` : "",
     r.summary,
     "",
     ...r.checks.map((c) => `${icon[c.status]} ${c.title}: ${c.measured}. ${c.advice}`),
-  ];
+  ].filter((l, i) => l !== "" || i > 3);
   if (r.recommendations.length) lines.push("", ...r.recommendations);
   lines.push(
     "",

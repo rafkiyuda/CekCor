@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { AnalysisError, analyzeImage } from "@/lib/gemini";
-import { evaluate } from "@/lib/rules";
 import { rateLimit } from "@/lib/rate-limit";
 
 export const maxDuration = 60;
@@ -11,7 +10,6 @@ const MAX_BYTES = 3 * 1024 * 1024;
 const bodySchema = z.object({
   image: z.string().min(100).max(Math.ceil((MAX_BYTES * 4) / 3) + 8),
   mimeType: z.enum(["image/jpeg", "image/png", "image/webp"]),
-  columnSize: z.union([z.literal(12), z.literal(15), z.literal(20)]).default(15),
 });
 
 function json(status: number, body: Record<string, unknown>, headers?: HeadersInit) {
@@ -92,8 +90,7 @@ export async function POST(req: Request) {
 
   try {
     const extraction = await analyzeImage(buf.toString("base64"), realMime);
-    const report = evaluate(extraction, body.columnSize);
-    return json(200, { report });
+    return json(200, { extraction });
   } catch (err) {
     if (err instanceof AnalysisError) {
       if (err.code === "NOT_CONFIGURED") {

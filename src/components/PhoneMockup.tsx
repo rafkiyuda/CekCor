@@ -1,5 +1,5 @@
 import { evaluate } from "@/lib/rules";
-import { SAMPLES } from "@/lib/samples";
+import { SAMPLES, idealMeasurement } from "@/lib/samples";
 import { RebarIllustration } from "./RebarIllustration";
 import { STATUS_STYLE } from "./Status";
 import { OVERALL_LABEL } from "@/lib/rules";
@@ -7,7 +7,7 @@ import { OVERALL_LABEL } from "@/lib/rules";
 /** Pratinjau hasil di layar HP untuk hero. Datanya dari contoh nyata alur penilaian. */
 export function PhoneMockup() {
   const sample = SAMPLES[1]!;
-  const report = evaluate(sample.extraction, 15);
+  const report = evaluate(sample.extraction, idealMeasurement(sample.scene), 15);
   const overall = STATUS_STYLE[report.overall];
   const OverallIcon = overall.icon;
   const rows = report.checks.filter((c) => c.status !== "TIDAK_DINILAI").slice(0, 4);
