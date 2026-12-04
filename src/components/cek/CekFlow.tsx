@@ -26,7 +26,7 @@ import { ResultView } from "./ResultView";
 import { MeasureStep, type MeasureImage } from "./MeasureStep";
 import type { Marks } from "@/lib/workflow";
 
-/** Mode kirim: dipakai di halaman tukang, hasil dikirim ke antrean tenaga ahli. */
+/** Mode kirim: dipakai di halaman tukang. Hasil jelas langsung berstatus; yang ragu masuk antrean tenaga ahli. */
 export type SubmitTarget = {
   token: string;
   kolomId: string;
@@ -374,7 +374,7 @@ export function CekFlow({
               </div>
               <p className="mt-4 text-xs leading-relaxed text-concrete-500">
                 {submit
-                  ? "Foto dikecilkan di HP sebelum dikirim. Setelah kamu tekan Kirim, foto disimpan untuk tenaga ahli dan laporan rumah ini saja."
+                  ? "Foto dikecilkan di HP sebelum dikirim. Setelah kamu tekan Kirim, foto disimpan untuk laporan rumah ini dan tinjauan tenaga ahli saja."
                   : "Foto dikecilkan di HP sebelum dikirim, dianalisis, lalu dibuang. CekCor tidak menyimpan foto."}
               </p>
             </section>
@@ -517,15 +517,21 @@ export function CekFlow({
       {phase.name === "hasil" && submit && (
         <div className="no-print mb-6 rounded-2xl border border-brand-100 bg-brand-50 p-4 sm:p-5">
           {phase.report.overall === "FOTO_ULANG" || !phase.captured ? (
-            <p className="text-sm font-semibold text-ink-2">Foto ini perlu diulang dulu sebelum bisa dikirim ke tenaga ahli.</p>
+            <p className="text-sm font-semibold text-ink-2">Foto ini perlu diulang dulu sebelum bisa dikirim.</p>
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="flex items-center gap-2 text-base font-extrabold text-ink">
                   <CheckCircle2 className="size-5 text-brand" aria-hidden="true" />
-                  Kirim hasil kolom {submit.kolomLabel} ke tenaga ahli
+                  Kirim hasil kolom {submit.kolomLabel}
                 </p>
-                <p className="mt-0.5 text-sm text-ink-3">Jangan dicor dulu. Tunggu konfirmasi tenaga ahli di link ini.</p>
+                <p className="mt-0.5 text-sm text-ink-3">
+                  {phase.report.overall === "PERBAIKAN"
+                    ? "Setelah dikirim, perbaiki bagian yang ditandai lalu foto ulang kolom ini."
+                    : phase.report.overall === "MEMENUHI" && phase.report.checks.every((c) => c.status === "MEMENUHI")
+                      ? "Semua bagian memenuhi. Setelah dikirim, kolom ini langsung berstatus boleh dicor."
+                      : "Ada bagian yang perlu dipastikan. Jangan dicor dulu sampai tenaga ahli mengonfirmasi di link ini."}
+                </p>
               </div>
               <button
                 type="button"

@@ -32,7 +32,7 @@ const bodySchema = z.object({
   }),
 });
 
-/** Tukang mengirim hasil satu kolom ke antrean tenaga ahli. */
+/** Tukang mengirim hasil satu kolom. Status otomatis dihitung dari laporan; zona ragu masuk antrean tenaga ahli. */
 export async function POST(req: Request) {
   if (!sameOrigin(req)) return json(403, { message: "Permintaan ditolak." });
 
@@ -73,7 +73,7 @@ export async function POST(req: Request) {
   // Penilaian dihitung ulang di server; hasil dari browser tidak dipercaya.
   const report = precheck(ex.data, rumah.ukuranKolom) ?? evaluate(ex.data, body.measurement, rumah.ukuranKolom);
   if (report.overall === "FOTO_ULANG") {
-    return json(422, { message: "Foto ini perlu diulang dulu sebelum dikirim ke tenaga ahli." });
+    return json(422, { message: "Foto ini perlu diulang dulu sebelum dikirim." });
   }
 
   try {

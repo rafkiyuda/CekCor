@@ -43,7 +43,7 @@ export function MacetList({
   );
 }
 
-/** Empat tahap satu rumah: difoto → diputuskan ahli → boleh dicor → laporan pemilik. */
+/** Empat tahap satu rumah: difoto → dinilai sistem/ahli → boleh dicor → laporan pemilik. */
 export function TahapStepper({ rumah }: { rumah: RumahView }) {
   const tahap = tahapRumah(rumah);
   const aktif = tahap.findIndex((t) => !t.selesai);

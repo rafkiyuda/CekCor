@@ -85,7 +85,7 @@ export function TukangFlow({ token, rumah, kolom, hitung, tipImages }: Props) {
           <CheckCircle2 className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
           <p>
             <span className="font-bold">Foto kolom {sentLabel} terkirim.</span>{" "}
-            <span className="text-ink-2">Jangan dicor dulu. Buka lagi link ini untuk melihat konfirmasi tenaga ahli.</span>
+            <span className="text-ink-2">Lihat status kolomnya di bawah. Cor hanya kalau statusnya &quot;Boleh dicor&quot;; kalau &quot;Menunggu tenaga ahli&quot;, buka lagi link ini nanti.</span>
           </p>
         </div>
       )}

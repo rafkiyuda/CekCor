@@ -5,7 +5,7 @@ import { AlertTriangle, ArrowLeft, ArrowRight, FileText, HardHat } from "lucide-
 import { requireSession } from "@/lib/server/session";
 import { getStore } from "@/lib/server/store";
 import { loadRumahView, sekarang } from "@/lib/server/data";
-import { lamaTeks, macetRumah, ownerSummary } from "@/lib/workflow";
+import { diputuskanSistem, lamaTeks, macetRumah, ownerSummary } from "@/lib/workflow";
 import { MacetList, TahapStepper } from "@/components/kerja/Tindak";
 import { OVERALL_LABEL } from "@/lib/rules";
 import { ProgressBar, SetupNotice, StatePill, STATE_STYLE, formatTanggal } from "@/components/kerja/ui";
@@ -128,11 +128,11 @@ async function Detail({ params }: { params: PageProps<"/ruang-kerja/rumah/[id]">
             const cls = `block h-full rounded-2xl border bg-white p-3 shadow-soft ${STATE_STYLE[k.state].border}`;
             return (
               <li key={k.id}>
-                {session.role === "ahli" && k.state === "MENUNGGU_AHLI" && k.latest ? (
+                {session.role === "ahli" && (k.state === "MENUNGGU_AHLI" || k.otomatis) && k.latest ? (
                   <Link href={`/ruang-kerja/periksa/${k.latest.id}`} className={`${cls} hover:border-brand`}>
                     {content}
                     <span className="mt-2 inline-flex items-center gap-1 text-xs font-bold text-brand">
-                      Periksa <ArrowRight className="size-3.5" aria-hidden="true" />
+                      {k.otomatis ? "Tinjau (opsional)" : "Periksa"} <ArrowRight className="size-3.5" aria-hidden="true" />
                     </span>
                   </Link>
                 ) : (
@@ -162,7 +162,9 @@ async function Detail({ params }: { params: PageProps<"/ruang-kerja/rumah/[id]">
                     Sistem: {OVERALL_LABEL[p.statusSistem].toLowerCase()}
                     {p.keputusan
                       ? ` · Ahli (${p.ahliNama}): ${p.keputusan === "BOLEH_COR" ? "boleh dicor" : "perlu perbaikan"}`
-                      : " · menunggu tenaga ahli"}
+                      : diputuskanSistem(p)
+                        ? " · dinilai otomatis, ahli opsional"
+                        : " · menunggu tenaga ahli"}
                   </p>
                 </div>
                 {session.role === "ahli" && !p.keputusan && (

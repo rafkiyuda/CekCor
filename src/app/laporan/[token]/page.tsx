@@ -16,9 +16,9 @@ export const metadata: Metadata = {
 };
 
 const MEANING: Record<KolomState, string> = {
-  BOLEH_COR: "Tulangan yang terlihat di foto memenuhi kriteria dan sudah dikonfirmasi tenaga ahli.",
+  BOLEH_COR: "Tulangan yang terlihat di foto memenuhi kriteria pemeriksaan.",
   PERBAIKAN: "Ada bagian yang perlu dibetulkan tukang, lalu difoto ulang sebelum dicor.",
-  MENUNGGU_AHLI: "Foto sudah dikirim, tenaga ahli sedang memeriksa.",
+  MENUNGGU_AHLI: "Ada bagian yang perlu dipastikan tenaga ahli. Kolom belum boleh dicor.",
   BELUM: "Kolom ini belum difoto.",
 };
 
@@ -100,6 +100,11 @@ async function Report({ params }: { params: PageProps<"/laporan/[token]">["param
                   <p className="text-lg font-extrabold text-ink">Kolom {k.label}</p>
                   <StatePill state={k.state} className="mt-1" />
                   <p className="mt-2 text-sm text-ink-3">{MEANING[k.state]}</p>
+                  {(k.state === "BOLEH_COR" || k.state === "PERBAIKAN") && (
+                    <p className="mt-1 text-xs font-semibold text-ink-2">
+                      {k.otomatis ? "Dinilai otomatis oleh CekCor." : `Dikonfirmasi tenaga ahli${k.latest?.ahliNama ? ` (${k.latest.ahliNama})` : ""}.`}
+                    </p>
+                  )}
                   {k.pernahDiperbaiki > 0 && (
                     <p className="mt-1 text-xs font-semibold text-ink-2">Sempat diperbaiki {k.pernahDiperbaiki}×.</p>
                   )}

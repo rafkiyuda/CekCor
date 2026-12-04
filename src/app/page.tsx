@@ -74,14 +74,14 @@ const STEPS = [
   {
     icon: UserCheck,
     image: "cara-kerja-3-ahli.webp",
-    title: "Tenaga ahli mengonfirmasi",
-    text: "Hasil masuk antrean tenaga ahli lengkap dengan foto bertanda. Kolom baru boleh dicor setelah dikonfirmasi; kalau kurang, tukang dapat catatan perbaikan.",
+    title: "Ahli turun tangan saat ragu",
+    text: "Hasil yang jelas langsung keluar: boleh dicor, atau perbaikan dengan catatan untuk tukang. Hanya yang dekat batas atau tak terlihat yang masuk antrean tenaga ahli, lengkap dengan foto bertanda.",
   },
   {
     icon: MessageCircle,
     image: "cara-kerja-4-laporan.webp",
     title: "Pemilik menerima laporan",
-    text: "Pemilik rumah mendapat link laporan lewat WhatsApp: foto, status tiap kolom, dan catatan tenaga ahli. Bisa dibuka tanpa akun.",
+    text: "Pemilik rumah mendapat link laporan lewat WhatsApp: foto, status tiap kolom, dan siapa yang menilai: sistem atau tenaga ahli. Bisa dibuka tanpa akun.",
   },
 ];
 
@@ -281,7 +281,7 @@ export default function Home() {
                 Dari foto kolom sampai laporan pemilik
               </h2>
               <p className="mt-4 text-base leading-relaxed text-ink-3">
-                Empat pihak, satu alur. Tukang tidak perlu akun, tenaga ahli memeriksa dari jauh, dan pemilik tahu kondisi
+                Empat pihak, satu alur. Tukang tidak perlu akun, tenaga ahli cukup memeriksa yang meragukan dari jauh, dan pemilik tahu kondisi
                 besi rumahnya sebelum ditutup beton.
               </p>
             </Reveal>

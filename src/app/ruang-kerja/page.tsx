@@ -158,8 +158,8 @@ function Queue({ session, queue, now }: { session: Session; queue: ReturnType<ty
       </div>
       <p className="mt-1 text-sm text-ink-3">
         {session.role === "ahli"
-          ? "Kolom baru boleh dicor setelah kamu konfirmasi. Yang paling lama menunggu ada di atas."
-          : "Setiap hasil foto dikonfirmasi tenaga ahli sebelum tukang boleh mengecor."}
+          ? "Hanya hasil yang ragu atau tak terlihat yang masuk sini; kolom ini belum boleh dicor sampai kamu konfirmasi. Yang paling lama menunggu ada di atas."
+          : "Hasil yang jelas langsung dinilai sistem. Yang ragu atau tak terlihat menunggu konfirmasi tenaga ahli di sini."}
       </p>
       {queue.length === 0 ? (
         <p className="mt-3 rounded-2xl border border-concrete-200 bg-white p-5 text-sm text-ink-3">Tidak ada kolom yang menunggu.</p>

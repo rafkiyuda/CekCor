@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { Logo } from "@/components/Logo";
 import { getStore } from "@/lib/server/store";
 import { loadRumahView } from "@/lib/server/data";
+import { catatanSistem } from "@/lib/workflow";
 import { SetupNotice } from "@/components/kerja/ui";
 import { tipImageMap } from "@/lib/server/images";
 import { TukangFlow, type TukangKolom } from "./TukangFlow";
@@ -44,8 +45,8 @@ async function Content({ params }: { params: PageProps<"/t/[token]">["params"] }
     id: k.id,
     label: k.label,
     state: k.state,
-    catatan: k.latest?.catatanAhli ?? null,
-    ahli: k.latest?.ahliNama ?? null,
+    catatan: k.latest?.catatanAhli ?? (k.latest ? catatanSistem(k.latest) : null),
+    ahli: k.latest?.catatanAhli ? k.latest.ahliNama : k.latest && catatanSistem(k.latest) ? "Catatan CekCor" : null,
     fotoId: k.latest?.id ?? null,
   }));
 

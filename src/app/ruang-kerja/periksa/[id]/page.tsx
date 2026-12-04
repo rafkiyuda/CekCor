@@ -6,7 +6,7 @@ import { requireSession } from "@/lib/server/session";
 import { getStore } from "@/lib/server/store";
 import { CRITERIA, stirrupSpacingTolerance } from "@/lib/criteria";
 import { OVERALL_LABEL } from "@/lib/rules";
-import { KEPUTUSAN_LABEL } from "@/lib/workflow";
+import { KEPUTUSAN_LABEL, statusOtomatis } from "@/lib/workflow";
 import { STATUS_STYLE, StatusPill } from "@/components/Status";
 import { MarkedPhoto, SetupNotice, formatTanggal } from "@/components/kerja/ui";
 import { DecisionForm } from "./DecisionForm";
@@ -122,7 +122,19 @@ async function Review({ params }: { params: PageProps<"/ruang-kerja/periksa/[id]
                 {p.catatanAhli && <p className="mt-2 text-ink-2">“{p.catatanAhli}”</p>}
               </div>
             ) : session.role === "ahli" ? (
-              <DecisionForm id={p.id} suggestion={r.overall} />
+              <>
+                {statusOtomatis(p) && (
+                  <p className="mb-3 rounded-lg bg-concrete-50 px-3 py-2 text-sm text-ink-2">
+                    Sistem sudah menilai: <span className="font-bold">{KEPUTUSAN_LABEL[statusOtomatis(p)!].toLowerCase()}</span>.
+                    Tinjauan tenaga ahli opsional; keputusanmu akan menggantikan hasil otomatis.
+                  </p>
+                )}
+                <DecisionForm id={p.id} suggestion={r.overall} />
+              </>
+            ) : statusOtomatis(p) ? (
+              <p className="text-sm text-ink-3">
+                Dinilai otomatis: {KEPUTUSAN_LABEL[statusOtomatis(p)!].toLowerCase()}. Tinjauan tenaga ahli opsional.
+              </p>
             ) : (
               <p className="text-sm text-ink-3">Menunggu keputusan tenaga ahli.</p>
             )}

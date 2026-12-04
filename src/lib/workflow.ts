@@ -65,15 +65,42 @@ export const KEPUTUSAN_LABEL: Record<Keputusan, string> = {
   PERBAIKAN: "Perlu perbaikan",
 };
 
+/**
+ * Tenaga ahli opsional kalau hasil sistem jelas:
+ * - semua cek terlihat dan memenuhi  -> boleh dicor tanpa menunggu ahli;
+ * - ada yang jelas di luar batas      -> perbaikan, tukang langsung dapat catatan sistem;
+ * - zona ragu atau ada yang tak terlihat -> wajib dikonfirmasi tenaga ahli.
+ * Ahli tetap boleh meninjau dan mengubah hasil otomatis selama belum diputuskan.
+ */
+export function statusOtomatis(p: Pemeriksaan): Keputusan | null {
+  if (p.statusSistem === "PERBAIKAN") return "PERBAIKAN";
+  if (p.statusSistem === "MEMENUHI" && p.report.checks.every((c) => c.status === "MEMENUHI")) return "BOLEH_COR";
+  return null;
+}
+
 /** Pemeriksaan terbaru menentukan keadaan kolom. */
 export function kolomState(latest: Pemeriksaan | undefined): KolomState {
   if (!latest) return "BELUM";
-  if (!latest.keputusan) return "MENUNGGU_AHLI";
-  return latest.keputusan;
+  if (latest.keputusan) return latest.keputusan;
+  return statusOtomatis(latest) ?? "MENUNGGU_AHLI";
+}
+
+/** Hasil diputuskan sistem (belum/tidak ditinjau tenaga ahli). */
+export function diputuskanSistem(p: Pemeriksaan | undefined): boolean {
+  return Boolean(p && !p.keputusan && statusOtomatis(p));
+}
+
+/** Catatan perbaikan dari sistem untuk tukang, kalau ahli belum memberi catatan. */
+export function catatanSistem(p: Pemeriksaan): string | null {
+  if (p.keputusan || statusOtomatis(p) !== "PERBAIKAN") return null;
+  const salah = p.report.checks.filter((c) => c.status === "PERBAIKAN");
+  return salah.map((c) => `${c.title}: ${c.advice}`).join(" ").slice(0, 400) || p.report.summary;
 }
 
 export type KolomView = Kolom & {
   state: KolomState;
+  /** Status dari sistem tanpa konfirmasi tenaga ahli. */
+  otomatis: boolean;
   latest?: Pemeriksaan;
   /** Jumlah pemeriksaan sebelumnya yang diputuskan perlu perbaikan. */
   pernahDiperbaiki: number;
@@ -105,8 +132,9 @@ export function buildRumahView(rumah: Rumah, kolom: Kolom[], pemeriksaan: Pemeri
       return {
         ...k,
         state,
+        otomatis: diputuskanSistem(latest),
         latest,
-        pernahDiperbaiki: list.slice(1).filter((p) => p.keputusan === "PERBAIKAN").length,
+        pernahDiperbaiki: list.slice(1).filter((p) => kolomState(p) === "PERBAIKAN").length,
         jumlahFoto: list.length,
       };
     });
@@ -118,8 +146,10 @@ export function ownerSummary(r: RumahView): string {
   const total = r.kolom.length;
   const ok = r.hitung.BOLEH_COR;
   if (total === 0) return "Belum ada kolom yang didaftarkan.";
-  if (ok === total) return `${ok} dari ${total} kolom memenuhi kriteria pemeriksaan tulangan dan sudah dikonfirmasi tenaga ahli.`;
-  const parts = [`${ok} dari ${total} kolom sudah dikonfirmasi boleh dicor`];
+  const olehAhli = r.kolom.filter((k) => k.state === "BOLEH_COR" && !k.otomatis).length;
+  const ahliTeks = olehAhli ? ` (${olehAhli} di antaranya dikonfirmasi tenaga ahli)` : "";
+  if (ok === total) return `${ok} dari ${total} kolom memenuhi kriteria pemeriksaan tulangan${ahliTeks}.`;
+  const parts = [`${ok} dari ${total} kolom boleh dicor${ahliTeks}`];
   if (r.hitung.PERBAIKAN) parts.push(`${r.hitung.PERBAIKAN} perlu perbaikan`);
   if (r.hitung.MENUNGGU_AHLI) parts.push(`${r.hitung.MENUNGGU_AHLI} menunggu tenaga ahli`);
   if (r.hitung.BELUM) parts.push(`${r.hitung.BELUM} belum difoto`);
@@ -220,7 +250,7 @@ export function tahapRumah(r: RumahView): Tahap[] {
   const semua = (x: number) => n > 0 && x === n;
   return [
     { key: "FOTO", label: "Kolom difoto", done: difoto, total: n, selesai: semua(difoto), keterangan: `${difoto}/${n} kolom` },
-    { key: "AHLI", label: "Diputuskan tenaga ahli", done: diputuskan, total: n, selesai: semua(diputuskan), keterangan: `${diputuskan}/${n} kolom` },
+    { key: "AHLI", label: "Dinilai sistem / ahli", done: diputuskan, total: n, selesai: semua(diputuskan), keterangan: `${diputuskan}/${n} kolom` },
     { key: "COR", label: "Boleh dicor", done: boleh, total: n, selesai: semua(boleh), keterangan: `${boleh}/${n} kolom` },
     {
       key: "LAPORAN",
