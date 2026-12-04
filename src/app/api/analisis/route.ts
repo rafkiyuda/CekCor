@@ -1,6 +1,8 @@
 import { z } from "zod";
-import { AnalysisError, analyzeImage } from "@/lib/gemini";
+import { AnalysisError, analyzeImage, isConfigured } from "@/lib/gemini";
+import { SAMPLES } from "@/lib/samples";
 import { rateLimit } from "@/lib/rate-limit";
+import { signExtraction } from "@/lib/server/crypto";
 
 export const maxDuration = 60;
 
@@ -88,9 +90,16 @@ export async function POST(req: Request) {
     return json(415, { code: "BAD_IMAGE", message: "File bukan foto JPG, PNG, atau WebP." });
   }
 
+  // Khusus development: hasil baca tiruan supaya alur kirim bisa dites tanpa kunci Gemini.
+  if (!isConfigured() && process.env.NODE_ENV !== "production" && process.env.CEKCOR_MOCK_AI === "1") {
+    const extraction = { ...SAMPLES[0]!.extraction, catatan: "Hasil baca TIRUAN (mode development, tanpa Gemini)." };
+    return json(200, { extraction, sig: signExtraction(buf, extraction) });
+  }
+
   try {
     const extraction = await analyzeImage(buf.toString("base64"), realMime);
-    return json(200, { extraction });
+    // Tanda tangan mengikat foto + hasil baca, dipakai saat tukang mengirim hasil ke tenaga ahli.
+    return json(200, { extraction, sig: signExtraction(buf, extraction) });
   } catch (err) {
     if (err instanceof AnalysisError) {
       if (err.code === "NOT_CONFIGURED") {

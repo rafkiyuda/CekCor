@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import {
   Camera,
   ImagePlus,
@@ -13,6 +14,8 @@ import {
   Loader2,
   AlertCircle,
   X,
+  Send,
+  CheckCircle2,
 } from "lucide-react";
 import { COLUMN_SIZES, type ColumnSize } from "@/lib/criteria";
 import { evaluate, precheck, type Extraction, type Measurement, type Report } from "@/lib/rules";
@@ -21,13 +24,33 @@ import { prepareImage, loadImage, ImageError, type PreparedImage } from "@/lib/i
 import { RebarIllustration } from "@/components/RebarIllustration";
 import { ResultView } from "./ResultView";
 import { MeasureStep, type MeasureImage } from "./MeasureStep";
+import type { Marks } from "@/lib/workflow";
+
+/** Mode kirim: dipakai di halaman tukang, hasil dikirim ke antrean tenaga ahli. */
+export type SubmitTarget = {
+  token: string;
+  kolomId: string;
+  kolomLabel: string;
+  columnSize: ColumnSize;
+  onSent: () => void;
+  onCancel: () => void;
+};
+
+type Captured = { extraction: Extraction; sig: string | null };
 
 type Phase =
   | { name: "siap" }
   | { name: "preview"; image: PreparedImage }
   | { name: "loading"; image: PreparedImage }
-  | { name: "ukur"; image: MeasureImage; extraction: Extraction; sample?: Sample; photo?: PreparedImage }
-  | { name: "hasil"; report: Report; imageUrl: string; sample?: Sample; photo?: PreparedImage };
+  | { name: "ukur"; image: MeasureImage; extraction: Extraction; sample?: Sample; photo?: PreparedImage; sig?: string | null }
+  | {
+      name: "hasil";
+      report: Report;
+      imageUrl: string;
+      sample?: Sample;
+      photo?: PreparedImage;
+      captured?: Captured & { measurement: Measurement; marks: Marks };
+    };
 
 /** Ubah ilustrasi SVG contoh menjadi gambar raster, supaya diukur dengan cara yang sama seperti foto asli. */
 async function rasterizeSvg(svg: SVGSVGElement, scale = 3): Promise<MeasureImage> {
@@ -62,10 +85,10 @@ async function rasterizeSvg(svg: SVGSVGElement, scale = 3): Promise<MeasureImage
 }
 
 const TIPS = [
-  { icon: Ruler, title: "Pasang acuan", text: "Tempel kartu ukur CekCor atau meteran lurus di samping besi utama." },
-  { icon: Maximize, title: "Kolom utuh", text: "Foto dari depan, jarak 1–1,5 m, terlihat minimal 1 m tinggi kolom." },
-  { icon: Focus, title: "Tegak lurus", text: "HP sejajar kolom, tidak miring ke atas atau samping." },
-  { icon: Sun, title: "Cukup terang", text: "Hindari bayangan gelap dan foto buram. Ketuk layar untuk fokus." },
+  { icon: Ruler, image: "panduan-kartu.webp", title: "Pasang acuan", text: "Tempel kartu ukur CekCor atau meteran lurus di samping besi utama." },
+  { icon: Maximize, image: "panduan-jarak.webp", title: "Kolom utuh", text: "Foto dari depan, jarak 1–1,5 m, terlihat minimal 1 m tinggi kolom." },
+  { icon: Focus, image: "panduan-tegak.webp", title: "Tegak lurus", text: "HP sejajar kolom, tidak miring ke atas atau samping." },
+  { icon: Sun, image: "panduan-terang.webp", title: "Cukup terang", text: "Hindari bayangan gelap dan foto buram. Ketuk layar untuk fokus." },
 ];
 
 const LOADING_STEPS = [
@@ -76,9 +99,14 @@ const LOADING_STEPS = [
   "Menyiapkan titik untuk kamu cek…",
 ];
 
-export function CekFlow() {
+export function CekFlow({
+  submit,
+  tipImages = {},
+}: { submit?: SubmitTarget; tipImages?: Record<string, string | null> } = {}) {
   const [phase, setPhase] = useState<Phase>({ name: "siap" });
-  const [columnSize, setColumnSize] = useState<ColumnSize>(15);
+  const [pickedSize, setColumnSize] = useState<ColumnSize>(15);
+  const columnSize = submit?.columnSize ?? pickedSize;
+  const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [preparing, setPreparing] = useState(false);
   const [stepIdx, setStepIdx] = useState(0);
@@ -142,7 +170,7 @@ export function CekFlow() {
         body: JSON.stringify({ image: image.base64, mimeType: image.mimeType }),
         signal: ctrl.signal,
       });
-      let data: { extraction?: Extraction; message?: string } = {};
+      let data: { extraction?: Extraction; sig?: string | null; message?: string } = {};
       try {
         data = await res.json();
       } catch {
@@ -160,6 +188,7 @@ export function CekFlow() {
           image: { url: image.previewUrl, width: image.width, height: image.height },
           extraction: data.extraction,
           photo: image,
+          sig: data.sig ?? null,
         });
       }
       scrollTop();
@@ -199,7 +228,7 @@ export function CekFlow() {
     }
   }
 
-  function finishMeasure(m: Measurement) {
+  function finishMeasure(m: Measurement, marks: Marks) {
     if (phase.name !== "ukur") return;
     const size = phase.sample ? 15 : columnSize;
     setPhase({
@@ -208,8 +237,49 @@ export function CekFlow() {
       imageUrl: phase.image.url,
       sample: phase.sample,
       photo: phase.photo,
+      captured: phase.photo ? { extraction: phase.extraction, sig: phase.sig ?? null, measurement: m, marks } : undefined,
     });
     scrollTop();
+  }
+
+  async function send() {
+    if (!submit || phase.name !== "hasil" || !phase.photo || !phase.captured) return;
+    if (!phase.captured.sig) {
+      setError("Server belum siap menerima kiriman (kunci sesi belum diisi). Hubungi tim pilot.");
+      return;
+    }
+    setSending(true);
+    setError(null);
+    try {
+      const res = await fetch("/api/pemeriksaan", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          token: submit.token,
+          kolomId: submit.kolomId,
+          image: phase.photo.base64,
+          fotoW: phase.photo.width,
+          fotoH: phase.photo.height,
+          extraction: phase.captured.extraction,
+          sig: phase.captured.sig,
+          measurement: phase.captured.measurement,
+          marks: phase.captured.marks,
+        }),
+      });
+      const data = (await res.json().catch(() => ({}))) as { message?: string };
+      if (!res.ok) throw new Error(data.message || "Gagal mengirim. Coba lagi.");
+      submit.onSent();
+    } catch (err) {
+      setError(
+        err instanceof TypeError
+          ? "Tidak bisa terhubung ke server. Periksa sinyal lalu kirim lagi."
+          : err instanceof Error
+            ? err.message
+            : "Gagal mengirim. Coba lagi.",
+      );
+    } finally {
+      setSending(false);
+    }
   }
 
   function backFromMeasure() {
@@ -242,6 +312,20 @@ export function CekFlow() {
         <div className="animate-fade-up">
           <div className="grid gap-6 lg:grid-cols-[1.25fr_1fr]">
             <section className="rounded-3xl border border-concrete-200 bg-white p-5 shadow-soft sm:p-7" aria-labelledby="judul-foto">
+              {submit ? (
+                <div className="flex items-center justify-between gap-3 rounded-2xl bg-brand-50 px-4 py-3">
+                  <div>
+                    <p className="text-xs font-bold tracking-wide text-brand-700 uppercase">Kolom yang difoto</p>
+                    <p id="judul-foto" className="text-xl font-extrabold text-ink">
+                      {submit.kolomLabel} · {submit.columnSize} × {submit.columnSize} cm
+                    </p>
+                  </div>
+                  <button type="button" onClick={submit.onCancel} className="text-sm font-semibold text-ink-3 underline underline-offset-2 hover:text-ink">
+                    Ganti kolom
+                  </button>
+                </div>
+              ) : (
+              <>
               <h2 id="judul-foto" className="text-xl font-extrabold tracking-tight text-ink">1. Pilih ukuran kolom</h2>
               <div className="mt-4 grid grid-cols-3 gap-2" role="radiogroup" aria-label="Ukuran kolom">
                 {COLUMN_SIZES.map((s) => (
@@ -262,8 +346,10 @@ export function CekFlow() {
                 ))}
               </div>
               <p className="mt-2 text-xs text-concrete-500">Paling umum di rumah 1 lantai: 15 × 15 cm.</p>
+              </>
+              )}
 
-              <h2 className="mt-8 text-xl font-extrabold tracking-tight text-ink">2. Foto tulangan kolom</h2>
+              <h2 className="mt-8 text-xl font-extrabold tracking-tight text-ink">{submit ? "Foto tulangan kolom" : "2. Foto tulangan kolom"}</h2>
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 <button
                   type="button"
@@ -287,7 +373,9 @@ export function CekFlow() {
                 </button>
               </div>
               <p className="mt-4 text-xs leading-relaxed text-concrete-500">
-                Foto dikecilkan di HP sebelum dikirim, dianalisis, lalu dibuang. CekCor tidak menyimpan foto.
+                {submit
+                  ? "Foto dikecilkan di HP sebelum dikirim. Setelah kamu tekan Kirim, foto disimpan untuk tenaga ahli dan laporan rumah ini saja."
+                  : "Foto dikecilkan di HP sebelum dikirim, dianalisis, lalu dibuang. CekCor tidak menyimpan foto."}
               </p>
             </section>
 
@@ -296,9 +384,19 @@ export function CekFlow() {
               <ul className="mt-4 space-y-4">
                 {TIPS.map((t) => (
                   <li key={t.title} className="flex gap-3">
-                    <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-white text-brand ring-1 ring-concrete-200">
-                      <t.icon className="size-4.5" aria-hidden="true" />
-                    </span>
+                    {tipImages[t.image] ? (
+                      <Image
+                        src={tipImages[t.image]!}
+                        alt=""
+                        width={160}
+                        height={160}
+                        className="size-20 shrink-0 rounded-xl object-cover ring-1 ring-concrete-200"
+                      />
+                    ) : (
+                      <span className="inline-flex size-9 shrink-0 items-center justify-center rounded-xl bg-white text-brand ring-1 ring-concrete-200">
+                        <t.icon className="size-4.5" aria-hidden="true" />
+                      </span>
+                    )}
                     <span>
                       <span className="block text-sm font-bold text-ink">{t.title}</span>
                       <span className="block text-sm leading-relaxed text-ink-3">{t.text}</span>
@@ -317,6 +415,7 @@ export function CekFlow() {
             </aside>
           </div>
 
+          {!submit && (
           <section id="contoh" className="mt-12 scroll-mt-24" aria-labelledby="judul-contoh">
             <div className="flex flex-wrap items-end justify-between gap-2">
               <div>
@@ -347,6 +446,7 @@ export function CekFlow() {
               ))}
             </div>
           </section>
+          )}
         </div>
       )}
 
@@ -412,6 +512,33 @@ export function CekFlow() {
           onDone={finishMeasure}
           onBack={backFromMeasure}
         />
+      )}
+
+      {phase.name === "hasil" && submit && (
+        <div className="no-print mb-6 rounded-2xl border border-brand-100 bg-brand-50 p-4 sm:p-5">
+          {phase.report.overall === "FOTO_ULANG" || !phase.captured ? (
+            <p className="text-sm font-semibold text-ink-2">Foto ini perlu diulang dulu sebelum bisa dikirim ke tenaga ahli.</p>
+          ) : (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="flex items-center gap-2 text-base font-extrabold text-ink">
+                  <CheckCircle2 className="size-5 text-brand" aria-hidden="true" />
+                  Kirim hasil kolom {submit.kolomLabel} ke tenaga ahli
+                </p>
+                <p className="mt-0.5 text-sm text-ink-3">Jangan dicor dulu. Tunggu konfirmasi tenaga ahli di link ini.</p>
+              </div>
+              <button
+                type="button"
+                onClick={send}
+                disabled={sending}
+                className="inline-flex h-12 items-center gap-2 rounded-xl bg-brand px-5 text-base font-bold text-white shadow-soft hover:bg-brand-600 disabled:opacity-60"
+              >
+                {sending ? <Loader2 className="size-4 animate-spin" aria-hidden="true" /> : <Send className="size-4" aria-hidden="true" />}
+                {sending ? "Mengirim…" : "Kirim"}
+              </button>
+            </div>
+          )}
+        </div>
       )}
 
       {phase.name === "hasil" && (

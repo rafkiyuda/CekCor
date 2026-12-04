@@ -3,7 +3,6 @@ import {
   ArrowRight,
   Camera,
   Cpu,
-  ClipboardCheck,
   ShieldCheck,
   Smartphone,
   BookOpenCheck,
@@ -18,6 +17,9 @@ import {
   CheckCircle2,
   CircleHelp,
   Wrench,
+  UserCheck,
+  MessageCircle,
+  LayoutDashboard,
 } from "lucide-react";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
@@ -25,6 +27,7 @@ import { PhoneMockup } from "@/components/PhoneMockup";
 import { Reveal } from "@/components/Reveal";
 import { HashLink } from "@/components/HashLink";
 import { RebarIllustration } from "@/components/RebarIllustration";
+import { SlotImage } from "@/components/SlotImage";
 import { CRITERIA_TABLE, SOURCES } from "@/lib/criteria";
 import { SAMPLES } from "@/lib/samples";
 
@@ -58,18 +61,27 @@ const STATS = [
 const STEPS = [
   {
     icon: Camera,
-    title: "Foto dengan kartu ukur",
-    text: "Tempel kartu ukur CekCor atau meteran di samping besi, lalu foto kolom dari depan. Bisa dari HP apa saja.",
+    image: "cara-kerja-1-foto.webp",
+    title: "Tukang memotret",
+    text: "Tukang membuka link rumah di HP, menempel kartu ukur di samping besi, lalu memotret tiap kolom. Tanpa install aplikasi.",
   },
   {
     icon: Cpu,
+    image: "cara-kerja-2-ukur.webp",
     title: "AI menandai, kode mengukur",
-    text: "AI menandai letak sengkang dan sambungan. Kode membaca kotak 1 cm di kartu ukur lalu menghitung jaraknya. Tukang tinggal geser titik yang meleset.",
+    text: "AI menandai letak sengkang dan sambungan. Kode membaca kotak 1 cm di kartu dan menghitung jaraknya. Tukang tinggal geser titik yang meleset.",
   },
   {
-    icon: ClipboardCheck,
-    title: "Aturan tetap menilai",
-    text: "Penilaian dilakukan aturan tetap dari pedoman resmi, bukan tebakan AI. Hasilnya bisa diaudit dan dibagikan ke WhatsApp.",
+    icon: UserCheck,
+    image: "cara-kerja-3-ahli.webp",
+    title: "Tenaga ahli mengonfirmasi",
+    text: "Hasil masuk antrean tenaga ahli lengkap dengan foto bertanda. Kolom baru boleh dicor setelah dikonfirmasi; kalau kurang, tukang dapat catatan perbaikan.",
+  },
+  {
+    icon: MessageCircle,
+    image: "cara-kerja-4-laporan.webp",
+    title: "Pemilik menerima laporan",
+    text: "Pemilik rumah mendapat link laporan lewat WhatsApp: foto, status tiap kolom, dan catatan tenaga ahli. Bisa dibuka tanpa akun.",
   },
 ];
 
@@ -97,21 +109,25 @@ const STATUSES = [
 const AUDIENCE = [
   {
     icon: HardHat,
+    image: "peran-tukang.webp",
     title: "Tukang",
     text: "Tahu yang kurang sebelum dicor, saat perbaikan masih murah dan cepat.",
   },
   {
     icon: HomeIcon,
+    image: "peran-pemilik.webp",
     title: "Pemilik rumah",
     text: "Punya bukti bahwa besi kolom rumahnya sudah diperiksa, bukan hanya dijanjikan.",
   },
   {
     icon: Users,
+    image: "peran-fasilitator.webp",
     title: "Fasilitator BSPS",
     text: "Foto kolom sebelum dicor sudah diwajibkan Juknis BSPS 2026. CekCor membantu menilainya lebih cepat.",
   },
   {
     icon: Landmark,
+    image: "peran-bank.webp",
     title: "Bank dan penyalur dana",
     text: "Laporan pemeriksaan yang konsisten untuk mendukung keputusan pencairan bertahap.",
   },
@@ -136,7 +152,7 @@ const FAQ = [
   },
   {
     q: "Apakah foto saya disimpan?",
-    a: "Tidak. Foto dikecilkan di HP, dikirim untuk dianalisis, lalu dibuang. CekCor tidak menyimpan foto atau hasil di server.",
+    a: "Di cek cepat, tidak: foto dikecilkan di HP, dianalisis, lalu dibuang. Di program pilot, foto kolom disimpan supaya tenaga ahli bisa mengonfirmasi dan pemilik bisa melihat laporannya. Foto itu tidak publik: hanya bisa dibuka lewat link rumah tersebut atau oleh tim yang login.",
   },
   {
     q: "Apakah akurasinya sudah teruji?",
@@ -187,7 +203,7 @@ export default function Home() {
               <ul className="mt-8 grid gap-3 text-sm text-ink-3 sm:grid-cols-3">
                 {[
                   { icon: BookOpenCheck, text: "Kriteria dari pedoman resmi" },
-                  { icon: EyeOff, text: "Foto tidak disimpan" },
+                  { icon: EyeOff, text: "Foto tidak publik" },
                   { icon: Smartphone, text: "Cukup pakai HP" },
                 ].map(({ icon: Icon, text }) => (
                   <li key={text} className="flex items-center gap-2">
@@ -262,23 +278,46 @@ export default function Home() {
             <Reveal className="mx-auto max-w-2xl text-center">
               <p className="text-sm font-bold tracking-wide text-brand uppercase">Cara kerja</p>
               <h2 className="mt-3 text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
-                Tiga langkah, kurang dari satu menit
+                Dari foto kolom sampai laporan pemilik
               </h2>
+              <p className="mt-4 text-base leading-relaxed text-ink-3">
+                Empat pihak, satu alur. Tukang tidak perlu akun, tenaga ahli memeriksa dari jauh, dan pemilik tahu kondisi
+                besi rumahnya sebelum ditutup beton.
+              </p>
             </Reveal>
-            <ol className="mt-12 grid gap-5 md:grid-cols-3">
+            <ol className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
               {STEPS.map((s, i) => (
-                <Reveal key={s.title} as="li" delay={i * 100} className="relative rounded-2xl border border-concrete-200 bg-white p-6 shadow-soft">
-                  <span className="absolute top-5 right-5 text-5xl font-extrabold text-concrete-100" aria-hidden="true">
-                    {i + 1}
-                  </span>
-                  <span className="inline-flex size-12 items-center justify-center rounded-xl bg-brand-50 text-brand">
-                    <s.icon className="size-6" aria-hidden="true" />
-                  </span>
-                  <h3 className="mt-5 text-lg font-bold text-ink">{s.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-ink-3">{s.text}</p>
+                <Reveal key={s.title} as="li" delay={i * 100} className="overflow-hidden rounded-2xl border border-concrete-200 bg-white shadow-soft">
+                  <div className="relative">
+                    <SlotImage name={s.image} alt={s.title} icon={s.icon} ratio="aspect-[16/10] sm:aspect-[4/3]" />
+                    <span className="absolute top-3 left-3 inline-flex size-9 items-center justify-center rounded-full bg-white text-base font-extrabold text-brand shadow-soft">
+                      {i + 1}
+                    </span>
+                  </div>
+                  <div className="p-5">
+                    <h3 className="text-lg font-bold text-ink">{s.title}</h3>
+                    <p className="mt-2 text-sm leading-relaxed text-ink-3">{s.text}</p>
+                  </div>
                 </Reveal>
               ))}
             </ol>
+
+            <Reveal className="mt-8 flex flex-col items-center justify-center gap-3 text-center sm:flex-row">
+              <Link
+                href="/cek"
+                className="inline-flex h-11 items-center gap-2 rounded-xl bg-brand px-5 text-sm font-bold text-white shadow-soft transition-colors hover:bg-brand-600"
+              >
+                <Camera className="size-4" aria-hidden="true" />
+                Coba cek satu kolom
+              </Link>
+              <Link
+                href="/ruang-kerja"
+                className="inline-flex h-11 items-center gap-2 rounded-xl border border-concrete-300 bg-white px-5 text-sm font-bold text-ink transition-colors hover:border-ink-3"
+              >
+                <LayoutDashboard className="size-4" aria-hidden="true" />
+                Ruang kerja tim pilot
+              </Link>
+            </Reveal>
 
             <Reveal className="mt-12 grid items-center gap-8 overflow-hidden rounded-3xl border border-concrete-200 bg-concrete-50 p-6 sm:p-10 md:grid-cols-[1fr_1.2fr]">
               <div className="flex justify-center gap-4">
@@ -437,12 +476,12 @@ export default function Home() {
             </Reveal>
             <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {AUDIENCE.map((a, i) => (
-                <Reveal key={a.title} delay={i * 80} as="article" className="rounded-2xl border border-concrete-200 bg-white p-6 shadow-soft transition-transform hover:-translate-y-0.5">
-                  <span className="inline-flex size-11 items-center justify-center rounded-xl bg-ink text-white">
-                    <a.icon className="size-5" aria-hidden="true" />
-                  </span>
-                  <h3 className="mt-4 text-base font-bold text-ink">{a.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-ink-3">{a.text}</p>
+                <Reveal key={a.title} delay={i * 80} as="article" className="overflow-hidden rounded-2xl border border-concrete-200 bg-white shadow-soft transition-transform hover:-translate-y-0.5">
+                  <SlotImage name={a.image} alt={a.title} icon={a.icon} ratio="aspect-square" tone="ink" />
+                  <div className="p-5">
+                    <h3 className="text-base font-bold text-ink">{a.title}</h3>
+                    <p className="mt-2 text-sm leading-relaxed text-ink-3">{a.text}</p>
+                  </div>
                 </Reveal>
               ))}
             </div>

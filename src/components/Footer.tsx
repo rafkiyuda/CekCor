@@ -22,6 +22,11 @@ export function Footer() {
               </Link>
             </li>
             <li>
+              <Link className="hover:text-ink" href="/ruang-kerja">
+                Ruang kerja tim pilot
+              </Link>
+            </li>
+            <li>
               <a className="hover:text-ink" href="/kartu-ukur-cekcor.svg" download>
                 Unduh kartu ukur
               </a>

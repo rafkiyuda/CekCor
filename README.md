@@ -18,7 +18,13 @@ Prototipe untuk BTN Housingpreneur Batch 3.
   - langkah **periksa titik ukur**: titik usulan AI bisa digeser, ditambah, atau dihapus; skala otomatis dari kartu ukur atau kalibrasi manual (dua titik + jarak, untuk meteran);
   - hasil per bagian, lengkap dengan saran perbaikan;
   - bagikan ke WhatsApp, salin teks, atau cetak/simpan PDF.
+- **Ruang kerja pilot** (`/ruang-kerja`), sesuai alur pilot di PRD:
+  - **Tim pilot** login, mendaftarkan rumah (nama pemilik, jumlah kolom, ukuran kolom), lalu mendapat dua link;
+  - **Tukang** membuka link rumah (`/t/...`), tanpa akun: pilih kolom, foto, periksa titik ukur, kirim;
+  - **Tenaga ahli** login dan melihat antrean: foto bertanda, angka ukur, usulan sistem, lalu memutuskan *boleh dicor* atau *perlu perbaikan* + catatan;
+  - **Pemilik rumah** membuka link laporan (`/laporan/...`), tanpa akun: ringkasan, foto, dan status tiap kolom. Tim bisa mengirimnya lewat WhatsApp.
 - **Tiga contoh ilustrasi**, supaya alurnya bisa dicoba tanpa kamera dan tanpa kunci API.
+- **Slot gambar**: bagian Cara kerja, Untuk siapa, dan panduan foto memakai `public/images/*.webp` kalau ada. Nama file dan prompt-nya ada di `docs/PROMPT_GAMBAR.md`.
 - **Kartu ukur siap cetak** (`/kartu-ukur-cekcor.svg`): ukuran asli A4, dengan garis kalibrasi 10 cm.
 
 ## Cara kerja penilaian
@@ -52,6 +58,8 @@ npm run dev                  # http://localhost:3000
 
 Tanpa `GEMINI_API_KEY`, situs tetap jalan. Contoh ilustrasi bisa dicoba, dan unggah foto asli akan menampilkan pesan bahwa analisis AI belum aktif.
 
+**Ruang kerja di komputer sendiri:** tanpa Supabase, data disimpan di folder `.data/` (tidak di-commit). Isi `CEKCOR_SESSION_SECRET`, `CEKCOR_TIM_PASSWORD`, dan `CEKCOR_AHLI_PASSWORD` di `.env.local`. Untuk mencoba alur kirim tanpa kunci Gemini, isi `CEKCOR_MOCK_AI=1`: server memakai hasil baca tiruan (hanya aktif di development).
+
 Perintah lain:
 
 ```bash
@@ -67,12 +75,27 @@ npm run build && npm start
 | `GEMINI_MODEL` | Tidak | Default `gemini-flash-latest`. |
 | `NEXT_PUBLIC_SITE_URL` | Tidak | URL situs setelah deploy, untuk metadata dan gambar pratinjau link. |
 | `RATE_LIMIT_PER_10_MIN` | Tidak | Batas analisis per IP per 10 menit. Default 12. |
+| `SUPABASE_URL` | Ya, untuk ruang kerja | Supabase → Project Settings → API → Project URL. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Ya, untuk ruang kerja | Supabase → Project Settings → API → `service_role` (rahasia, hanya server). |
+| `CEKCOR_SESSION_SECRET` | Ya, untuk ruang kerja | Acak, minimal 32 karakter. Untuk sesi login dan tanda tangan hasil baca AI. |
+| `CEKCOR_TIM_PASSWORD` | Ya, untuk ruang kerja | Password login peran tim pilot (minimal 8 karakter). |
+| `CEKCOR_AHLI_PASSWORD` | Ya, untuk ruang kerja | Password login peran tenaga ahli (minimal 8 karakter). |
+| `CEKCOR_MOCK_AI` | Tidak | `1` = hasil baca tiruan saat Gemini kosong. Hanya development, diabaikan di produksi. |
 
 ## Deploy ke Vercel
 
-1. Import repo ini di [vercel.com/new](https://vercel.com/new).
+1. Import repo ini di [vercel.com/new](https://vercel.com/new). `vercel.json` sudah mengunci framework ke Next.js.
 2. Isi Environment Variables: minimal `GEMINI_API_KEY`, dan `NEXT_PUBLIC_SITE_URL` setelah domainnya ada.
-3. Klik deploy. Tidak perlu pengaturan lain.
+3. Klik deploy.
+
+### Menyiapkan ruang kerja (Supabase)
+
+1. Buat proyek gratis di [supabase.com](https://supabase.com) (region Singapore paling dekat).
+2. Buka **SQL Editor → New query**, tempel isi `supabase/schema.sql`, lalu **Run**. Ini membuat tabel `rumah`, `kolom`, `pemeriksaan` dan bucket foto privat `foto-kolom`.
+3. Buka **Project Settings → API**, salin **Project URL** dan **service_role key**.
+4. Di Vercel → Settings → Environment Variables, isi `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `CEKCOR_SESSION_SECRET`, `CEKCOR_TIM_PASSWORD`, `CEKCOR_AHLI_PASSWORD`.
+   Buat secret dengan: `node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"`.
+5. Redeploy, lalu buka `/ruang-kerja`.
 
 ## Keamanan dan privasi
 
@@ -84,7 +107,15 @@ npm run build && npm start
   - mengecek tipe file asli dari isi file (magic bytes), bukan dari nama file;
   - memvalidasi input dan output dengan Zod.
 - Header keamanan dipasang di `next.config.ts`: CSP, `X-Frame-Options`, `nosniff`, `Referrer-Policy`, `Permissions-Policy` (kamera hanya untuk situs ini), dan HSTS.
-- Foto tidak disimpan. Foto hanya diteruskan ke Gemini untuk dianalisis.
+- **Cek cepat (`/cek`)**: foto tidak disimpan, hanya diteruskan ke Gemini untuk dianalisis.
+- **Ruang kerja**:
+  - foto kolom disimpan di bucket Supabase **privat** dan hanya disajikan lewat server: untuk tim/ahli yang login, atau lewat link rumah yang sama (`?akses=token`);
+  - semua tabel memakai RLS tanpa policy, jadi hanya server (service role) yang bisa membaca;
+  - link tukang dan pemilik memakai token acak 144-bit; halaman itu `noindex` dan `no-referrer`;
+  - login per peran memakai cookie `HttpOnly` + `SameSite=Lax` yang ditandatangani HMAC, berlaku 7 hari; percobaan login dibatasi per IP;
+  - hasil baca AI ditandatangani server bersama hash fotonya; kiriman tukang ditolak kalau hasil baca diubah atau fotonya ditukar;
+  - penilaian dihitung ulang di server dari hasil baca + titik ukur, bukan diambil dari browser;
+  - setiap Server Action dan Route Handler mengecek peran sendiri (tim: daftar rumah; ahli: memutuskan).
 - Prompt AI menyuruh model mengabaikan tulisan di dalam foto, untuk mencegah prompt injection lewat gambar.
 - Pembatas permintaan per IP disimpan di memori server. Di serverless, tiap instance punya batas sendiri, jadi untuk produksi pindahkan ke penyimpanan bersama (misalnya Upstash Redis).
 
@@ -105,6 +136,11 @@ src/
     page.tsx              landing page
     cek/page.tsx          halaman cek kolom
     api/analisis/route.ts endpoint analisis foto
+    api/pemeriksaan/      tukang mengirim hasil kolom
+    api/foto/[id]/        foto kolom (dicek aksesnya)
+    ruang-kerja/          login, ringkasan, rumah, periksa (tenaga ahli)
+    t/[token]/            halaman tukang per rumah
+    laporan/[token]/      laporan pemilik rumah
     opengraph-image.tsx   gambar pratinjau link (WhatsApp, dll.)
   components/             UI (Navbar, Footer, ilustrasi tulangan, hasil)
   lib/
@@ -113,8 +149,11 @@ src/
     scale.ts              deteksi skala dari kartu ukur
     geometry.ts           geometri ilustrasi contoh
     gemini.ts             panggilan AI (server)
+    workflow.ts           tipe rumah/kolom/pemeriksaan dan status kolom
+    server/               sesi login, penyimpanan (Supabase/lokal), tanda tangan
     image.ts              kompres foto di browser
     samples.ts            contoh ilustrasi
 public/kartu-ukur-cekcor.svg
-docs/PROMPT_GAMBAR.md     prompt gambar AI (opsional)
+docs/PROMPT_GAMBAR.md     prompt gambar AI untuk slot gambar
+supabase/schema.sql       skema database ruang kerja
 ```

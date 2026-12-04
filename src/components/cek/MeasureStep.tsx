@@ -17,6 +17,7 @@ import {
 import type { ColumnSize } from "@/lib/criteria";
 import { CRITERIA, MEASUREMENT_UNCERTAINTY, stirrupSpacingTolerance } from "@/lib/criteria";
 import type { Extraction, Measurement } from "@/lib/rules";
+import type { Marks } from "@/lib/workflow";
 import { detectScale, toGray, type ScaleResult } from "@/lib/scale";
 import { loadImage } from "@/lib/image";
 
@@ -30,7 +31,7 @@ type Props = {
   extraction: Extraction;
   columnSize: ColumnSize;
   sampleTitle?: string;
-  onDone: (m: Measurement) => void;
+  onDone: (m: Measurement, marks: Marks) => void;
   onBack: () => void;
 };
 
@@ -224,12 +225,30 @@ export function MeasureStep({ image, extraction, columnSize, sampleTitle, onDone
   }
 
   function finish() {
-    onDone({
-      pxPerCm,
-      scaleMethod,
-      spacingsCm: spacings.map((x) => Math.round(x.cm * 10) / 10),
-      lapCm: lapCm === null ? null : Math.round(lapCm * 10) / 10,
+    const n = (p: { x: number; y: number }) => ({
+      x: Math.round((p.x / W) * 10000) / 10,
+      y: Math.round((p.y / H) * 10000) / 10,
     });
+    const skala: Marks["skala"] = useManual
+      ? calib.a && calib.b
+        ? { a: n(calib.a), b: n(calib.b), cm: calib.cm }
+        : null
+      : auto
+        ? { a: n({ x: auto.line.x0, y: auto.line.y0 }), b: n({ x: auto.line.x1, y: auto.line.y1 }), cm: auto.squares }
+        : null;
+    onDone(
+      {
+        pxPerCm,
+        scaleMethod,
+        spacingsCm: spacings.map((x) => Math.round(x.cm * 10) / 10),
+        lapCm: lapCm === null ? null : Math.round(lapCm * 10) / 10,
+      },
+      {
+        sengkang: sorted.map(n),
+        sambungan: lap?.b ? { a: n(lap.a), b: n(lap.b) } : null,
+        skala,
+      },
+    );
   }
 
   const modes: { id: Mode; label: string }[] = [

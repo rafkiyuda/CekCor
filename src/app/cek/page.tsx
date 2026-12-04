@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Navbar } from "@/components/Navbar";
 import { Footer } from "@/components/Footer";
 import { CekFlow } from "@/components/cek/CekFlow";
+import { tipImageMap } from "@/lib/server/images";
 
 export const metadata: Metadata = {
   title: "Cek kolom",
@@ -26,7 +27,7 @@ export default function CekPage() {
                 yang perlu dicek ahli.
               </p>
             </header>
-            <CekFlow />
+            <CekFlow tipImages={tipImageMap()} />
           </div>
         </div>
       </main>
