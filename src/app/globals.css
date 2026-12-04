@@ -15,11 +15,17 @@
   --color-concrete-500: #747e8c;
   --color-concrete-600: #5b6573;
 
-  --color-brand: #f26b1d;
-  --color-brand-600: #d9560b;
-  --color-brand-700: #b44507;
-  --color-brand-50: #fff3ea;
-  --color-brand-100: #ffe2cc;
+  /* Warna logo: biru #003D93 dan merah #D30001 */
+  --color-brand: #0a4cb0;
+  --color-brand-600: #003d93;
+  --color-brand-700: #002e70;
+  --color-brand-50: #ecf2fd;
+  --color-brand-100: #d3e2fa;
+  --color-brand-300: #8db6ff;
+
+  --color-accent: #d30001;
+  --color-accent-600: #b00001;
+  --color-accent-50: #fdeaea;
 
   --color-ok: #138a4f;
   --color-ok-50: #e7f6ee;
@@ -59,10 +65,10 @@
   }
   @keyframes pulse-ring {
     0% {
-      box-shadow: 0 0 0 0 rgb(242 107 29 / 0.45);
+      box-shadow: 0 0 0 0 rgb(255 255 255 / 0.5);
     }
     100% {
-      box-shadow: 0 0 0 14px rgb(242 107 29 / 0);
+      box-shadow: 0 0 0 14px rgb(255 255 255 / 0);
     }
   }
 }

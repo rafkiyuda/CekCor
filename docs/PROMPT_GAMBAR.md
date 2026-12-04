@@ -1,8 +1,8 @@
 # Prompt gambar AI (opsional)
 
-Situs sudah lengkap tanpa gambar tambahan. Logo, ilustrasi tulangan, mockup HP, kartu ukur, dan gambar pratinjau link semuanya dibuat dengan kode (SVG/CSS), jadi tajam di semua layar dan ringan dibuka di HP.
+Situs sudah lengkap tanpa gambar tambahan. Ilustrasi tulangan, mockup HP, kartu ukur, dan gambar pratinjau link semuanya dibuat dengan kode (SVG/CSS), jadi tajam di semua layar dan ringan dibuka di HP.
 
-Prompt di bawah untuk kalau kalian ingin menambah foto atau logo versi lebih artistik. Bisa dipakai di Midjourney, Ideogram, DALL·E, Gemini, atau sejenisnya.
+Prompt di bawah untuk kalau kalian ingin menambah foto. Bisa dipakai di Midjourney, Ideogram, DALL·E, Gemini, atau sejenisnya.
 
 **Aturan penting:**
 - **Jangan pakai foto AI sebagai bukti, data uji akurasi, atau "hasil nyata".** Untuk uji banding, pakai foto asli dari lapangan.
@@ -10,19 +10,14 @@ Prompt di bawah untuk kalau kalian ingin menambah foto atau logo versi lebih art
 
 ---
 
-## 1. Logo (versi artistik)
+## 1. Logo
 
-```
-Minimal flat vector logo mark for "CekCor", an Indonesian construction-tech app that checks steel rebar in concrete columns before pouring. Symbol: a rounded square in deep navy (#0E1A2B) containing two vertical white steel bars crossed by three horizontal safety-orange (#F26B1D) stirrups, the top stirrup ending in a short 135-degree hook. Clean geometric lines, no gradients, no text, centered, high contrast, works at 32px favicon size, white background, SVG style.
-```
+Sudah memakai logo resmi tim (rumah + centang, "Cek" biru, "Cor" merah):
+- `public/logo-cekcor.png`: logo lengkap;
+- `public/logo-mark.png`: ikon saja;
+- `src/app/icon.png` dan `src/app/apple-icon.png`: favicon dan ikon layar utama HP.
 
-Wordmark (kalau perlu versi dengan tulisan):
-
-```
-Wordmark "CekCor" in a bold geometric sans-serif similar to Plus Jakarta Sans ExtraBold, "Cek" in deep navy #0E1A2B and "Cor" in safety orange #F26B1D, tight letter spacing, placed to the right of the logo mark described above, flat vector, white background, no effects.
-```
-
-Pasang di: ganti isi `LogoMark` di `src/components/Logo.tsx` dan `src/app/icon.svg`.
+Kalau logo diganti, timpa file-file itu dengan ukuran yang sama.
 
 ## 2. Foto hero: tukang memotret kolom
 
@@ -55,10 +50,12 @@ Cocok untuk bagian "Untuk siapa" atau materi pitch.
 | Nama | Hex | Dipakai untuk |
 |---|---|---|
 | Ink (navy) | `#0E1A2B` | teks utama, latar gelap |
-| Safety orange | `#F26B1D` | aksen, tombol utama |
+| Biru logo | `#003D93` | logo, hover tombol |
+| Biru utama | `#0A4CB0` | tombol utama, aksen |
+| Merah logo | `#D30001` | logo, sorotan judul |
 | Concrete | `#ECEEF1` | latar abu-abu |
 | Hijau | `#138A4F` | memenuhi kriteria |
 | Kuning tua | `#A76A10` | perlu cek ahli |
-| Merah | `#C2362B` | perlu perbaikan |
+| Merah status | `#C2362B` | perlu perbaikan |
 
 Font: **Plus Jakarta Sans**, buatan desainer Indonesia dan gratis di Google Fonts.

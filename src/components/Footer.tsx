@@ -7,7 +7,7 @@ export function Footer() {
     <footer className="no-print border-t border-concrete-200 bg-concrete-50">
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-12 sm:px-6 md:grid-cols-[1.4fr_1fr_1fr]">
         <div className="max-w-sm">
-          <Logo />
+          <Logo className="h-9 w-auto" />
           <p className="mt-3 text-sm leading-relaxed text-concrete-600">
             Pemeriksaan foto tulangan kolom praktis sebelum dicor, untuk rumah swadaya yang lebih aman.
             Dikembangkan dalam BTN Housingpreneur Batch 3.

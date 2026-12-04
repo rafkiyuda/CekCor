@@ -159,7 +159,7 @@ export default function Home() {
                 Untuk rumah swadaya · BTN Housingpreneur Batch 3
               </p>
               <h1 className="mt-5 text-[2.35rem] leading-[1.08] font-extrabold tracking-tight text-ink sm:text-5xl md:text-[3.4rem]">
-                Cek besi kolom <span className="text-brand">sebelum dicor.</span> Cukup dari foto.
+                Cek besi kolom <span className="text-accent">sebelum dicor.</span> Cukup dari foto.
               </h1>
               <p className="mt-5 max-w-xl text-base leading-relaxed text-ink-3 sm:text-lg">
                 Begitu beton dicor, kesalahan tulangan tidak terlihat lagi. CekCor membaca foto tulangan kolom dan
@@ -204,7 +204,7 @@ export default function Home() {
           <div className="bg-blueprint-dark absolute inset-0 opacity-60" />
           <div className="relative mx-auto max-w-6xl px-4 py-16 sm:px-6 md:py-24">
             <Reveal className="max-w-2xl">
-              <p className="text-sm font-bold tracking-wide text-brand uppercase">Masalahnya</p>
+              <p className="text-sm font-bold tracking-wide text-brand-300 uppercase">Masalahnya</p>
               <h2 className="mt-3 text-3xl font-extrabold tracking-tight sm:text-4xl">
                 Kesalahan tulangan terkubur di dalam beton
               </h2>
@@ -218,7 +218,7 @@ export default function Home() {
                 <Reveal key={s.value + s.unit} delay={i * 90} as="article" className="rounded-2xl border border-white/10 bg-white/[0.04] p-6 backdrop-blur-sm">
                   <p className="flex items-baseline gap-2">
                     <span className="text-5xl font-extrabold tracking-tight text-white">{s.value}</span>
-                    <span className="text-base font-bold text-brand">{s.unit}</span>
+                    <span className="text-base font-bold text-brand-300">{s.unit}</span>
                   </p>
                   <p className="mt-3 text-sm leading-relaxed text-concrete-300">{s.text}</p>
                   <a
@@ -233,8 +233,8 @@ export default function Home() {
                 </Reveal>
               ))}
             </div>
-            <Reveal className="mt-6 flex flex-col gap-4 rounded-2xl border border-brand/30 bg-brand/10 p-6 sm:flex-row sm:items-center">
-              <ShieldCheck className="size-8 shrink-0 text-brand" aria-hidden="true" />
+            <Reveal className="mt-6 flex flex-col gap-4 rounded-2xl border border-brand-300/30 bg-brand-300/10 p-6 sm:flex-row sm:items-center">
+              <ShieldCheck className="size-8 shrink-0 text-brand-300" aria-hidden="true" />
               <p className="text-sm leading-relaxed text-concrete-200 sm:text-base">
                 <strong className="text-white">Sudah diwajibkan, tapi masih dinilai manual.</strong> Juknis BSPS 2026
                 meminta foto kolom sebelum beton dicor, lengkap dengan alat ukur di foto. CekCor mengotomatiskan
@@ -243,7 +243,7 @@ export default function Home() {
                   href={SOURCES.juknis.href}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-semibold whitespace-nowrap text-brand underline-offset-2 hover:underline"
+                  className="font-semibold whitespace-nowrap text-brand-300 underline-offset-2 hover:underline"
                 >
                   Lihat juknis
                 </a>
@@ -473,7 +473,7 @@ export default function Home() {
         <section className="px-4 pb-16 sm:px-6 md:pb-24">
           <Reveal className="relative mx-auto max-w-6xl overflow-hidden rounded-3xl bg-ink px-6 py-12 text-center text-white sm:px-12 md:py-16">
             <div className="bg-blueprint-dark absolute inset-0" />
-            <div className="absolute -top-24 left-1/2 size-72 -translate-x-1/2 rounded-full bg-brand/30 blur-3xl" />
+            <div className="absolute -top-24 left-1/2 size-72 -translate-x-1/2 rounded-full bg-brand/40 blur-3xl" />
             <div className="relative">
               <h2 className="text-3xl font-extrabold tracking-tight sm:text-4xl">Sebelum dicor, cek dulu.</h2>
               <p className="mx-auto mt-3 max-w-xl text-base text-concrete-300">
@@ -481,7 +481,7 @@ export default function Home() {
               </p>
               <Link
                 href="/cek"
-                className="mt-8 inline-flex h-12 animate-pulse-ring items-center gap-2 rounded-xl bg-brand px-7 text-base font-bold text-white transition-colors hover:bg-brand-600"
+                className="mt-8 inline-flex h-12 animate-pulse-ring items-center gap-2 rounded-xl bg-white px-7 text-base font-bold text-brand-600 transition-colors hover:bg-brand-50"
               >
                 Mulai cek kolom
                 <ArrowRight className="size-4" aria-hidden="true" />

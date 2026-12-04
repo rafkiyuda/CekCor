@@ -153,7 +153,7 @@ export function RebarIllustration({
           <path
             d={`M${x1 + DX + 14} ${bottom - scene.lap.fromCm * K} h6 V${bottom - (scene.lap.fromCm + scene.lap.lengthCm) * K} h-6`}
             fill="none"
-            stroke="#f26b1d"
+            stroke="#d30001"
             strokeWidth={1.6}
           />
           <text
@@ -161,7 +161,7 @@ export function RebarIllustration({
             y={bottom - (scene.lap.fromCm + scene.lap.lengthCm / 2) * K}
             fontSize={10}
             fontWeight={700}
-            fill="#d9560b"
+            fill="#b00001"
             dominantBaseline="middle"
           >
             {scene.lap.lengthCm} cm
@@ -175,7 +175,7 @@ export function RebarIllustration({
           <path
             d={`M${x1 + DX + 6} ${ys[annotateIndex]} h6 V${ys[annotateIndex + 1]} h-6`}
             fill="none"
-            stroke="#f26b1d"
+            stroke="#d30001"
             strokeWidth={1.6}
           />
           <text
@@ -183,7 +183,7 @@ export function RebarIllustration({
             y={(ys[annotateIndex]! + ys[annotateIndex + 1]!) / 2}
             fontSize={10}
             fontWeight={700}
-            fill="#d9560b"
+            fill="#b00001"
             dominantBaseline="middle"
           >
             {scene.spacings[annotateIndex]} cm

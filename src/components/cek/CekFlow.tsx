@@ -288,7 +288,7 @@ export function CekFlow() {
             />
             {phase.name === "loading" && (
               <div className="pointer-events-none absolute inset-0" aria-hidden="true">
-                <div className="absolute inset-x-0 h-1.5 animate-scan bg-gradient-to-r from-transparent via-brand to-transparent shadow-[0_0_24px_4px_rgb(242_107_29/0.6)]" />
+                <div className="absolute inset-x-0 h-1.5 animate-scan bg-gradient-to-r from-transparent via-brand to-transparent shadow-[0_0_24px_4px_rgb(10_76_176/0.6)]" />
               </div>
             )}
           </div>

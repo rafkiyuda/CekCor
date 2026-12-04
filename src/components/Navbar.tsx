@@ -42,8 +42,8 @@ export function Navbar() {
     >
       <nav className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6" aria-label="Utama">
         <Link href="/" className="rounded-lg focus-visible:outline-2 focus-visible:outline-brand" onClick={() => setOpen(false)}>
-          <Logo />
-          <span className="sr-only">Beranda CekCor</span>
+          <Logo className="h-8 w-auto sm:h-9" priority />
+          <span className="sr-only">Beranda</span>
         </Link>
 
         <ul className="hidden items-center gap-1 md:flex">
