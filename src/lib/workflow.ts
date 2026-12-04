@@ -130,3 +130,105 @@ export const BATAS_PEMERIKSAAN =
   "Pemeriksaan ini hanya untuk tulangan kolom yang terlihat di foto, bukan penilaian keamanan bangunan secara keseluruhan.";
 
 export const COLUMN_LABEL_MAX = 24;
+
+// ---------------------------------------------------------------------------
+// Tindak lanjut: tahap per rumah dan peringatan macet (dihitung dari data yang ada).
+// ---------------------------------------------------------------------------
+
+/** Batas waktu (jam) sebelum sebuah item dianggap macet. */
+export const BATAS_MACET_JAM = {
+  /** Foto sudah dikirim, belum diputuskan tenaga ahli. */
+  menungguAhli: 24,
+  /** Ahli minta perbaikan, tukang belum mengirim foto ulang. */
+  perbaikan: 72,
+  /** Rumah sudah didaftarkan, belum ada satu pun foto. */
+  belumFoto: 72,
+} as const;
+
+export type MacetJenis = "MENUNGGU_AHLI" | "PERBAIKAN" | "BELUM_FOTO";
+
+export type Macet = {
+  jenis: MacetJenis;
+  rumahId: string;
+  namaPemilik: string;
+  kode: string;
+  kolomLabel: string | null;
+  pemeriksaanId: string | null;
+  sejak: string;
+  jam: number;
+};
+
+const JAM = 3_600_000;
+
+export function lamaTeks(jam: number): string {
+  if (jam < 48) return `${Math.max(1, Math.floor(jam))} jam`;
+  return `${Math.floor(jam / 24)} hari`;
+}
+
+export function macetTeks(m: Macet): string {
+  const lama = lamaTeks(m.jam);
+  if (m.jenis === "MENUNGGU_AHLI") return `Kolom ${m.kolomLabel} menunggu tenaga ahli ${lama}`;
+  if (m.jenis === "PERBAIKAN") return `Kolom ${m.kolomLabel} belum difoto ulang ${lama} setelah diminta perbaikan`;
+  return `Belum ada foto ${lama} sejak rumah didaftarkan`;
+}
+
+/** Item yang melewati batas waktu di satu rumah, paling lama dulu. */
+export function macetRumah(r: RumahView, now: number): Macet[] {
+  const out: Macet[] = [];
+  const base = { rumahId: r.id, namaPemilik: r.namaPemilik, kode: r.kode };
+  for (const k of r.kolom) {
+    const p = k.latest;
+    if (!p) continue;
+    if (k.state === "MENUNGGU_AHLI") {
+      const jam = (now - Date.parse(p.createdAt)) / JAM;
+      if (jam >= BATAS_MACET_JAM.menungguAhli)
+        out.push({ ...base, jenis: "MENUNGGU_AHLI", kolomLabel: k.label, pemeriksaanId: p.id, sejak: p.createdAt, jam });
+    } else if (k.state === "PERBAIKAN") {
+      const sejak = p.diputuskanAt ?? p.createdAt;
+      const jam = (now - Date.parse(sejak)) / JAM;
+      if (jam >= BATAS_MACET_JAM.perbaikan)
+        out.push({ ...base, jenis: "PERBAIKAN", kolomLabel: k.label, pemeriksaanId: p.id, sejak, jam });
+    }
+  }
+  if (r.kolom.length > 0 && r.hitung.BELUM === r.kolom.length) {
+    const jam = (now - Date.parse(r.createdAt)) / JAM;
+    if (jam >= BATAS_MACET_JAM.belumFoto)
+      out.push({ ...base, jenis: "BELUM_FOTO", kolomLabel: null, pemeriksaanId: null, sejak: r.createdAt, jam });
+  }
+  return out.sort((a, b) => b.jam - a.jam);
+}
+
+export function macetSemua(views: RumahView[], now: number): Macet[] {
+  return views.flatMap((r) => macetRumah(r, now)).sort((a, b) => b.jam - a.jam);
+}
+
+export type Tahap = {
+  key: "FOTO" | "AHLI" | "COR" | "LAPORAN";
+  label: string;
+  done: number;
+  total: number;
+  selesai: boolean;
+  keterangan: string;
+};
+
+/** Empat tahap pemeriksaan satu rumah, dari foto sampai laporan pemilik. */
+export function tahapRumah(r: RumahView): Tahap[] {
+  const n = r.kolom.length;
+  const difoto = n - r.hitung.BELUM;
+  const diputuskan = r.hitung.BOLEH_COR + r.hitung.PERBAIKAN;
+  const boleh = r.hitung.BOLEH_COR;
+  const semua = (x: number) => n > 0 && x === n;
+  return [
+    { key: "FOTO", label: "Kolom difoto", done: difoto, total: n, selesai: semua(difoto), keterangan: `${difoto}/${n} kolom` },
+    { key: "AHLI", label: "Diputuskan tenaga ahli", done: diputuskan, total: n, selesai: semua(diputuskan), keterangan: `${diputuskan}/${n} kolom` },
+    { key: "COR", label: "Boleh dicor", done: boleh, total: n, selesai: semua(boleh), keterangan: `${boleh}/${n} kolom` },
+    {
+      key: "LAPORAN",
+      label: "Laporan ke pemilik",
+      done: semua(boleh) ? 1 : 0,
+      total: 1,
+      selesai: semua(boleh),
+      keterangan: semua(boleh) ? "Siap dikirim" : "Setelah semua kolom boleh dicor",
+    },
+  ];
+}

@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { ArrowLeft, ArrowRight, FileText, HardHat } from "lucide-react";
+import { AlertTriangle, ArrowLeft, ArrowRight, FileText, HardHat } from "lucide-react";
 import { requireSession } from "@/lib/server/session";
 import { getStore } from "@/lib/server/store";
-import { loadRumahView } from "@/lib/server/data";
-import { ownerSummary } from "@/lib/workflow";
+import { loadRumahView, sekarang } from "@/lib/server/data";
+import { lamaTeks, macetRumah, ownerSummary } from "@/lib/workflow";
+import { MacetList, TahapStepper } from "@/components/kerja/Tindak";
 import { OVERALL_LABEL } from "@/lib/rules";
 import { ProgressBar, SetupNotice, StatePill, STATE_STYLE, formatTanggal } from "@/components/kerja/ui";
 import { ShareLink } from "@/components/kerja/ShareLink";
@@ -29,6 +30,9 @@ async function Detail({ params }: { params: PageProps<"/ruang-kerja/rumah/[id]">
   const { view: r, history } = data;
   const labelOf = new Map(r.kolom.map((k) => [k.id, k.label]));
   const summary = ownerSummary(r);
+  const now = await sekarang();
+  const macet = macetRumah(r, now);
+  const macetKolom = new Map(macet.filter((m) => m.kolomLabel).map((m) => [m.kolomLabel!, m]));
 
   return (
     <div className="animate-fade-up space-y-6">
@@ -57,6 +61,12 @@ async function Detail({ params }: { params: PageProps<"/ruang-kerja/rumah/[id]">
           <ProgressBar rumah={r} />
         </div>
       </div>
+
+      <section aria-labelledby="judul-tahap" className="space-y-3">
+        <h2 id="judul-tahap" className="text-lg font-extrabold text-ink">Tahap</h2>
+        <TahapStepper rumah={r} />
+        {macet.length > 0 && <MacetList items={macet} role={session.role} showRumah={false} />}
+      </section>
 
       {session.role === "tim" && (
         <div className="grid gap-4 md:grid-cols-2">
@@ -97,6 +107,7 @@ async function Detail({ params }: { params: PageProps<"/ruang-kerja/rumah/[id]">
         <h2 id="judul-kolom" className="text-lg font-extrabold text-ink">Kolom</h2>
         <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           {r.kolom.map((k) => {
+            const m = macetKolom.get(k.label);
             const content = (
               <>
                 <div className="flex items-center justify-between">
@@ -106,6 +117,12 @@ async function Detail({ params }: { params: PageProps<"/ruang-kerja/rumah/[id]">
                 <StatePill state={k.state} className="mt-2" />
                 {k.latest && <p className="mt-2 text-[11px] text-ink-3">{formatTanggal(k.latest.createdAt)}</p>}
                 {k.latest?.catatanAhli && <p className="mt-1 line-clamp-2 text-xs text-ink-2">“{k.latest.catatanAhli}”</p>}
+                {m && (
+                  <p className="mt-2 flex w-fit items-center gap-1 rounded-full bg-warn-50 px-2 py-0.5 text-[11px] font-bold text-warn ring-1 ring-warn-100 ring-inset">
+                    <AlertTriangle className="size-3" aria-hidden="true" />
+                    {m.jenis === "MENUNGGU_AHLI" ? `Menunggu ${lamaTeks(m.jam)}` : `Belum difoto ulang ${lamaTeks(m.jam)}`}
+                  </p>
+                )}
               </>
             );
             const cls = `block h-full rounded-2xl border bg-white p-3 shadow-soft ${STATE_STYLE[k.state].border}`;

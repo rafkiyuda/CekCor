@@ -1,4 +1,5 @@
 import "server-only";
+import { io } from "next/cache";
 import { buildRumahView, type Pemeriksaan, type RumahView } from "@/lib/workflow";
 import { getStore, type Store } from "./store";
 
@@ -48,4 +49,10 @@ export function queueFrom(views: RumahView[]): QueueItem[] {
     }
   }
   return items.sort((a, b) => a.p.createdAt.localeCompare(b.p.createdAt));
+}
+
+/** Waktu sekarang untuk menghitung lama tunggu; `io()` menjaga nilainya tetap per permintaan (Cache Components). */
+export async function sekarang(): Promise<number> {
+  await io();
+  return Date.now();
 }
